@@ -45,9 +45,18 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "wait_pays_off": {
+        "name": "Waiting pays off"
+      }
+    },
     "sensor": {
-      "price": { "name": "Price now" },
-      "market_price": { "name": "Market price now" },
+      "price": {
+        "name": "Price now"
+      },
+      "market_price": {
+        "name": "Market price now"
+      },
       "price_level": {
         "name": "Price level",
         "state": {
@@ -59,15 +68,42 @@
           "very_pricey": "Very pricey"
         }
       },
-      "average_today": { "name": "Average price today" },
-      "average_tomorrow": { "name": "Average price tomorrow" },
-      "cheapest_hour_today": { "name": "Cheapest hour today" },
-      "most_expensive_hour_today": { "name": "Most expensive hour today" },
-      "cheapest_hour_tomorrow": { "name": "Cheapest hour tomorrow" },
-      "most_expensive_hour_tomorrow": { "name": "Most expensive hour tomorrow" },
-      "negative_hours_today": { "name": "Negative hours today" },
-      "negative_hours_tomorrow": { "name": "Negative hours tomorrow" },
-      "data_generated": { "name": "Data updated" }
+      "average_today": {
+        "name": "Average price today"
+      },
+      "average_tomorrow": {
+        "name": "Average price tomorrow"
+      },
+      "cheapest_hour_today": {
+        "name": "Cheapest hour today"
+      },
+      "most_expensive_hour_today": {
+        "name": "Most expensive hour today"
+      },
+      "cheapest_hour_tomorrow": {
+        "name": "Cheapest hour tomorrow"
+      },
+      "most_expensive_hour_tomorrow": {
+        "name": "Most expensive hour tomorrow"
+      },
+      "negative_hours_today": {
+        "name": "Negative hours today"
+      },
+      "negative_hours_tomorrow": {
+        "name": "Negative hours tomorrow"
+      },
+      "expected_price_tomorrow": {
+        "name": "Expected price tomorrow"
+      },
+      "forecast": {
+        "name": "Price forecast"
+      },
+      "next_negative_period": {
+        "name": "Next negative period"
+      },
+      "data_generated": {
+        "name": "Data updated"
+      }
     }
   }
 }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -14,54 +14,31 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import CURRENCY_EURO, EntityCategory, UnitOfEnergy, UnitOfTime
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import async_track_time_change
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.util import dt as dt_util
 
-from .const import ATTRIBUTION, DOCS_URL, DOMAIN, PRICE_LEVELS, VERSION
-from .coordinator import StroomvoorspellerConfigEntry, StroomvoorspellerCoordinator
-from .prices import TZ, Feed, Hour
+from .const import PRICE_LEVELS
+from .coordinator import StroomvoorspellerConfigEntry
+from .entity import Context, StroomDescription, StroomEntity
+from .prices import (
+    Hour,
+    expected_day,
+    forecast_days,
+    next_negative_period,
+    probable_negative_forecast,
+)
 
 PRICE_UNIT = f"{CURRENCY_EURO}/{UnitOfEnergy.KILO_WATT_HOUR}"
 
 PARALLEL_UPDATES = 0
 
 
-@dataclass(frozen=True)
-class Context:
-    """Wat een sensor nodig heeft om zijn waarde te bepalen."""
-
-    feed: Feed
-    markup: float
-    now: datetime
-
-    @property
-    def today(self) -> date:
-        return self.now.astimezone(TZ).date()
-
-    @property
-    def tomorrow(self) -> date:
-        return self.today + timedelta(days=1)
-
-    def all_in(self, hour: Hour) -> float:
-        return self.feed.all_in(hour, self.markup)
-
-    def day(self, day: date) -> list[Hour] | None:
-        """Uren van een dag, of None als die dag nog niet compleet is."""
-        if not self.feed.day_complete(day):
-            return None
-        return self.feed.hours_on(day)
-
-
 @dataclass(frozen=True, kw_only=True)
-class StroomSensorDescription(SensorEntityDescription):
-    """Beschrijving van een sensor met de functie die de waarde berekent."""
+class StroomSensorDescription(StroomDescription, SensorEntityDescription):
+    """Sensorbeschrijving."""
 
-    value_fn: Callable[[Context], Any]
-    attrs_fn: Callable[[Context], dict[str, Any]] | None = None
+
+# --- vaste prijzen (v0.1) ----------------------------------------------------
 
 
 def _hour_dict(ctx: Context, hour: Hour) -> dict[str, Any]:
@@ -92,6 +69,7 @@ def _now_attrs(ctx: Context) -> dict[str, Any]:
     return {
         "market": hour.market if hour else None,
         "level": hour.level if hour else None,
+        "supplier": ctx.supplier,
         "markup": ctx.markup,
         "energy_tax": ctx.feed.energy_tax(ctx.now),
         "vat_factor": ctx.feed.vat_factor,
@@ -120,9 +98,13 @@ def _level_attrs(ctx: Context) -> dict[str, Any]:
     return {"week_average_all_in": ctx.feed.week_average_all_in}
 
 
+def _which(ctx: Context, which: str) -> list[Hour] | None:
+    return ctx.day(ctx.today if which == "today" else ctx.tomorrow)
+
+
 def _average(which: str) -> Callable[[Context], float | None]:
     def fn(ctx: Context) -> float | None:
-        hours = ctx.day(ctx.today if which == "today" else ctx.tomorrow)
+        hours = _which(ctx, which)
         if not hours:
             return None
         return round(sum(ctx.all_in(h) for h in hours) / len(hours), 5)
@@ -130,9 +112,9 @@ def _average(which: str) -> Callable[[Context], float | None]:
     return fn
 
 
-def _extreme(which: str, cheapest: bool) -> Callable[[Context], datetime | None]:
+def _extreme(which: str, cheapest: bool):
     def pick(ctx: Context) -> Hour | None:
-        hours = ctx.day(ctx.today if which == "today" else ctx.tomorrow)
+        hours = _which(ctx, which)
         if not hours:
             return None
         # Bij gelijke prijs het vroegste uur. Opslag en belasting zijn binnen
@@ -151,13 +133,12 @@ def _extreme(which: str, cheapest: bool) -> Callable[[Context], datetime | None]
             return {}
         return {"end": hour.end.isoformat(), "market": hour.market, "all_in": ctx.all_in(hour)}
 
-    value.attrs = attrs  # type: ignore[attr-defined]
-    return value
+    return value, attrs
 
 
 def _negative(which: str) -> Callable[[Context], int | None]:
     def fn(ctx: Context) -> int | None:
-        hours = ctx.day(ctx.today if which == "today" else ctx.tomorrow)
+        hours = _which(ctx, which)
         if hours is None:
             return None
         return sum(1 for h in hours if h.market < 0)
@@ -167,7 +148,7 @@ def _negative(which: str) -> Callable[[Context], int | None]:
 
 def _negative_attrs(which: str) -> Callable[[Context], dict[str, Any]]:
     def fn(ctx: Context) -> dict[str, Any]:
-        hours = ctx.day(ctx.today if which == "today" else ctx.tomorrow)
+        hours = _which(ctx, which)
         if hours is None:
             return {}
         neg = [h for h in hours if h.market < 0]
@@ -180,7 +161,84 @@ def _negative_attrs(which: str) -> Callable[[Context], dict[str, Any]]:
     return fn
 
 
-def _price(key: str, fn: Callable[[Context], Any], attrs=None, precision: int = 3, **kw) -> StroomSensorDescription:
+# --- voorspelling (v0.2) -----------------------------------------------------
+
+
+def _expected_tomorrow(ctx: Context) -> float | None:
+    item = expected_day(ctx.feed, ctx.tomorrow, ctx.markup)
+    return item["average"] if item else None
+
+
+def _expected_tomorrow_attrs(ctx: Context) -> dict[str, Any]:
+    item = expected_day(ctx.feed, ctx.tomorrow, ctx.markup)
+    if item is None:
+        return {}
+    return {k: item[k] for k in ("date", "source", "low", "high") if k in item}
+
+
+def _first_forecast_day(ctx: Context) -> dict[str, Any] | None:
+    for item in forecast_days(ctx.feed, ctx.markup):
+        if item["hours"] >= 23:
+            return item
+    return None
+
+
+def _forecast_value(ctx: Context) -> float | None:
+    item = _first_forecast_day(ctx)
+    return item["average"] if item else None
+
+
+def _forecast_attrs(ctx: Context) -> dict[str, Any]:
+    first = _first_forecast_day(ctx)
+    feed = ctx.feed
+    return {
+        "date": first["date"] if first else None,
+        "low": first["low"] if first else None,
+        "high": first["high"] if first else None,
+        "model_version": feed.forecast_model,
+        "forecast_generated": feed.forecast_generated.isoformat() if feed.forecast_generated else None,
+        "days": forecast_days(feed, ctx.markup),
+        "hours": [
+            {
+                "start": h.start.isoformat(),
+                "market": h.market,
+                "low": h.low,
+                "high": h.high,
+                "all_in": feed.price(h.start, h.market, ctx.markup),
+                "all_in_low": feed.price(h.start, h.low, ctx.markup),
+                "all_in_high": feed.price(h.start, h.high, ctx.markup),
+                "p_negative": h.p_negative,
+            }
+            for h in feed.forecast
+        ],
+    }
+
+
+def _next_negative(ctx: Context) -> datetime | None:
+    period = next_negative_period(ctx.feed, ctx.now)
+    return period["start"] if period else None
+
+
+def _next_negative_attrs(ctx: Context) -> dict[str, Any]:
+    period = next_negative_period(ctx.feed, ctx.now)
+    probable = probable_negative_forecast(ctx.feed)
+    attrs: dict[str, Any] = {
+        "end": period["end"].isoformat() if period else None,
+        "hours": period["hours"] if period else 0,
+        "lowest_market": period["lowest_market"] if period else None,
+        "forecast_probable_start": probable.start.isoformat() if probable else None,
+        "forecast_probability": probable.p_negative if probable else None,
+    }
+    return attrs
+
+
+_cheap_today = _extreme("today", True)
+_pricey_today = _extreme("today", False)
+_cheap_tomorrow = _extreme("tomorrow", True)
+_pricey_tomorrow = _extreme("tomorrow", False)
+
+
+def _price(key: str, fn, attrs=None, precision: int = 3, **kw) -> StroomSensorDescription:
     return StroomSensorDescription(
         key=key,
         translation_key=key,
@@ -192,13 +250,14 @@ def _price(key: str, fn: Callable[[Context], Any], attrs=None, precision: int = 
     )
 
 
-def _timestamp(key: str, fn) -> StroomSensorDescription:
+def _timestamp(key: str, pair) -> StroomSensorDescription:
+    value, attrs = pair
     return StroomSensorDescription(
         key=key,
         translation_key=key,
         device_class=SensorDeviceClass.TIMESTAMP,
-        value_fn=fn,
-        attrs_fn=fn.attrs,
+        value_fn=value,
+        attrs_fn=attrs,
     )
 
 
@@ -215,10 +274,10 @@ SENSORS: tuple[StroomSensorDescription, ...] = (
     ),
     _price("average_today", _average("today")),
     _price("average_tomorrow", _average("tomorrow")),
-    _timestamp("cheapest_hour_today", _extreme("today", True)),
-    _timestamp("most_expensive_hour_today", _extreme("today", False)),
-    _timestamp("cheapest_hour_tomorrow", _extreme("tomorrow", True)),
-    _timestamp("most_expensive_hour_tomorrow", _extreme("tomorrow", False)),
+    _timestamp("cheapest_hour_today", _cheap_today),
+    _timestamp("most_expensive_hour_today", _pricey_today),
+    _timestamp("cheapest_hour_tomorrow", _cheap_tomorrow),
+    _timestamp("most_expensive_hour_tomorrow", _pricey_tomorrow),
     StroomSensorDescription(
         key="negative_hours_today",
         translation_key="negative_hours_today",
@@ -232,6 +291,15 @@ SENSORS: tuple[StroomSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTime.HOURS,
         value_fn=_negative("tomorrow"),
         attrs_fn=_negative_attrs("tomorrow"),
+    ),
+    _price("expected_price_tomorrow", _expected_tomorrow, _expected_tomorrow_attrs),
+    _price("forecast", _forecast_value, _forecast_attrs),
+    StroomSensorDescription(
+        key="next_negative_period",
+        translation_key="next_negative_period",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=_next_negative,
+        attrs_fn=_next_negative_attrs,
     ),
     StroomSensorDescription(
         key="data_generated",
@@ -252,65 +320,12 @@ async def async_setup_entry(
     async_add_entities(StroomSensor(coordinator, description) for description in SENSORS)
 
 
-class StroomSensor(CoordinatorEntity[StroomvoorspellerCoordinator], SensorEntity):
-    """Een sensor die zijn waarde uit de feed haalt en elk uur bijwerkt."""
+class StroomSensor(StroomEntity, SensorEntity):
+    """Een sensor die zijn waarde uit de feed haalt."""
 
-    _attr_has_entity_name = True
-    _attr_attribution = ATTRIBUTION
     entity_description: StroomSensorDescription
-
-    def __init__(
-        self, coordinator: StroomvoorspellerCoordinator, description: StroomSensorDescription
-    ) -> None:
-        super().__init__(coordinator)
-        self.entity_description = description
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name="Stroomvoorspeller",
-            manufacturer="stroomvoorspeller.nl",
-            model="Day-ahead stroomprijzen NL",
-            sw_version=VERSION,
-            entry_type=DeviceEntryType.SERVICE,
-            configuration_url=DOCS_URL,
-        )
-        self._unsub_hour: CALLBACK_TYPE | None = None
-
-    async def async_added_to_hass(self) -> None:
-        await super().async_added_to_hass()
-        # Op elk heel uur (en elk kwartier, voor de zekerheid rond zomertijd)
-        # opnieuw berekenen, zonder opnieuw op te halen.
-        self.async_on_remove(
-            async_track_time_change(self.hass, self._tick, minute=[0, 15, 30, 45], second=1)
-        )
-
-    @callback
-    def _tick(self, _now: datetime) -> None:
-        self.async_write_ha_state()
-
-    def _build_context(self) -> Context | None:
-        if self.coordinator.data is None:
-            return None
-        return Context(
-            feed=self.coordinator.data,
-            markup=self.coordinator.markup,
-            now=dt_util.utcnow(),
-        )
 
     @property
     def native_value(self) -> Any:
         ctx = self._build_context()
         return self.entity_description.value_fn(ctx) if ctx else None
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        ctx = self._build_context()
-        if ctx is None:
-            return None
-        attrs: dict[str, Any] = {}
-        if self.entity_description.attrs_fn:
-            attrs.update(self.entity_description.attrs_fn(ctx))
-        if self.entity_description.key == "price":
-            attrs["supplier"] = self.coordinator.supplier_name
-        return attrs or None

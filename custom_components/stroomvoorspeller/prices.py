@@ -33,6 +33,18 @@ class Hour:
     level: str | None
 
 
+@dataclass(frozen=True)
+class ForecastHour:
+    """Eén uur uit de voorspelling (na het laatste day-ahead-uur)."""
+
+    start: datetime
+    end: datetime
+    market: float
+    low: float
+    high: float
+    p_negative: float
+
+
 @dataclass
 class Feed:
     """De inhoud van ha-v2.json die de integratie gebruikt."""
@@ -44,6 +56,13 @@ class Feed:
     tax_by_year: dict[int, float]
     week_average_all_in: float | None
     suppliers: dict[str, Supplier] = field(default_factory=dict)
+    forecast: list[ForecastHour] = field(default_factory=list)
+    forecast_model: str | None = None
+    forecast_generated: datetime | None = None
+
+    def price(self, start: datetime, market: float, markup: float) -> float:
+        """All-in prijs voor een willekeurige marktprijs op dit moment."""
+        return round((market + markup + self.energy_tax(start)) * self.vat_factor, 5)
 
     def energy_tax(self, moment: datetime) -> float:
         """Energiebelasting per kWh (excl. btw) voor het jaar van dit moment."""
@@ -56,8 +75,7 @@ class Feed:
 
     def all_in(self, hour: Hour, markup: float) -> float:
         """Consumentenprijs incl. btw: (markt + opslag + energiebelasting) x btw."""
-        price = (hour.market + markup + self.energy_tax(hour.start)) * self.vat_factor
-        return round(price, 5)
+        return self.price(hour.start, hour.market, markup)
 
     def hour_at(self, moment: datetime) -> Hour | None:
         """Het uur waar dit moment in valt."""
@@ -145,8 +163,40 @@ def parse_feed(raw: Any) -> Feed:
         else (hours[-1].end if hours else _parse_time(raw["generated"]))
     )
 
+    forecast: list[ForecastHour] = []
+    info = raw.get("forecast_info") or {}
+    if info.get("available", True):
+        for item in raw.get("forecast") or []:
+            try:
+                start = _parse_time(item["start"])
+                forecast.append(
+                    ForecastHour(
+                        start=start,
+                        end=start + HOUR,
+                        market=float(item["market"]),
+                        low=float(item.get("low", item["market"])),
+                        high=float(item.get("high", item["market"])),
+                        p_negative=float(item.get("p_negative") or 0.0),
+                    )
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+        forecast.sort(key=lambda h: h.start)
+        # Alleen uren ná de vaste day-ahead-prijzen.
+        if hours:
+            forecast = [h for h in forecast if h.start >= hours[-1].end]
+    forecast_generated = None
+    if info.get("generated_at"):
+        try:
+            forecast_generated = _parse_time(info["generated_at"])
+        except ValueError:
+            forecast_generated = None
+
     week = raw.get("week_average_all_in")
     return Feed(
+        forecast=forecast,
+        forecast_model=info.get("model_version"),
+        forecast_generated=forecast_generated,
         generated=_parse_time(raw.get("generated")),
         day_ahead_until=day_ahead_until,
         hours=hours,
@@ -170,3 +220,106 @@ def next_interval(now: datetime, feed: Feed | None) -> timedelta:
     if window and (feed is None or not feed.day_complete(tomorrow)):
         return timedelta(minutes=15)
     return timedelta(hours=1)
+
+
+# --- Voorspelling en signalen (v0.2) ---------------------------------------
+
+# Wachten loont pas als het verwachte uur minstens zoveel goedkoper is
+# (marktprijs, excl. btw). 1 ct/kWh is ongeveer 1,2 ct all-in.
+WAIT_MARGIN = 0.01
+
+
+def forecast_days(feed: Feed, markup: float) -> list[dict]:
+    """Per dag de verwachte all-in prijs (gemiddelde, band) en het verwachte aantal negatieve uren."""
+    days: dict[date, list[ForecastHour]] = {}
+    for h in feed.forecast:
+        days.setdefault(h.start.astimezone(TZ).date(), []).append(h)
+    out = []
+    for day, hours in sorted(days.items()):
+        n = len(hours)
+        cheapest = min(hours, key=lambda h: (h.market, h.start))
+        out.append(
+            {
+                "date": day.isoformat(),
+                "hours": n,
+                "average": round(sum(feed.price(h.start, h.market, markup) for h in hours) / n, 5),
+                "low": round(sum(feed.price(h.start, h.low, markup) for h in hours) / n, 5),
+                "high": round(sum(feed.price(h.start, h.high, markup) for h in hours) / n, 5),
+                "cheapest_start": cheapest.start.isoformat(),
+                "cheapest": feed.price(cheapest.start, cheapest.market, markup),
+                "expected_negative_hours": round(sum(h.p_negative for h in hours), 1),
+            }
+        )
+    return out
+
+
+def expected_day(feed: Feed, day: date, markup: float) -> dict | None:
+    """Verwachte all-in daggemiddelde: vaste prijzen als die er zijn, anders de voorspelling."""
+    if feed.day_complete(day):
+        hours = feed.hours_on(day)
+        avg = round(sum(feed.all_in(h, markup) for h in hours) / len(hours), 5)
+        return {"date": day.isoformat(), "source": "day_ahead", "average": avg, "low": avg, "high": avg}
+    for item in forecast_days(feed, markup):
+        if item["date"] == day.isoformat():
+            # Een dag die maar half in de voorspelling zit, is geen daggemiddelde.
+            if item["hours"] < 23:
+                return None
+            return {"source": "forecast", **item}
+    return None
+
+
+def wait_signal(feed: Feed, now: datetime, markup: float) -> dict | None:
+    """Loont het om te wachten op de dagen ná de bekende prijzen?
+
+    Vergelijkt het goedkoopste nog komende uur met vaste prijzen met het
+    goedkoopste voorspelde uur. Voorzichtig: het voorspelde uur telt met de
+    bovenkant van de onzekerheidsband, en moet WAIT_MARGIN goedkoper zijn.
+    """
+    known = [h for h in feed.hours if h.end > now]
+    if not known or not feed.forecast:
+        return None
+    best_known = min(known, key=lambda h: (h.market, h.start))
+    best_cautious = min(feed.forecast, key=lambda h: (h.high, h.start))
+    best_expected = min(feed.forecast, key=lambda h: (h.market, h.start))
+    return {
+        "wait": best_cautious.high < best_known.market - WAIT_MARGIN,
+        "probably_cheaper_later": best_expected.market < best_known.market - WAIT_MARGIN,
+        "best_known_start": best_known.start.isoformat(),
+        "best_known_price": feed.all_in(best_known, markup),
+        "best_forecast_start": best_expected.start.isoformat(),
+        "best_forecast_price": feed.price(best_expected.start, best_expected.market, markup),
+        "best_forecast_price_high": feed.price(best_expected.start, best_expected.high, markup),
+        "cautious_forecast_start": best_cautious.start.isoformat(),
+        "cautious_forecast_price": feed.price(best_cautious.start, best_cautious.high, markup),
+        "forecast_until": feed.forecast[-1].end.isoformat(),
+    }
+
+
+def next_negative_period(feed: Feed, now: datetime) -> dict | None:
+    """De eerstvolgende aaneengesloten reeks uren met een negatieve beursprijs (vaste prijzen)."""
+    run: list[Hour] = []
+    for h in feed.hours:
+        if h.end <= now:
+            continue
+        if h.market < 0:
+            if run and run[-1].end != h.start:
+                break
+            run.append(h)
+        elif run:
+            break
+    if not run:
+        return None
+    return {
+        "start": run[0].start,
+        "end": run[-1].end,
+        "hours": len(run),
+        "lowest_market": min(h.market for h in run),
+    }
+
+
+def probable_negative_forecast(feed: Feed, threshold: float = 0.5) -> ForecastHour | None:
+    """Eerste voorspelde uur met minstens deze kans op een negatieve beursprijs."""
+    for h in feed.forecast:
+        if h.p_negative >= threshold:
+            return h
+    return None

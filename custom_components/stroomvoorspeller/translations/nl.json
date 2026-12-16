@@ -45,9 +45,18 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "wait_pays_off": {
+        "name": "Wachten loont"
+      }
+    },
     "sensor": {
-      "price": { "name": "Prijs nu" },
-      "market_price": { "name": "Beursprijs nu" },
+      "price": {
+        "name": "Prijs nu"
+      },
+      "market_price": {
+        "name": "Beursprijs nu"
+      },
       "price_level": {
         "name": "Prijsniveau",
         "state": {
@@ -59,15 +68,42 @@
           "very_pricey": "Heel duur"
         }
       },
-      "average_today": { "name": "Gemiddelde prijs vandaag" },
-      "average_tomorrow": { "name": "Gemiddelde prijs morgen" },
-      "cheapest_hour_today": { "name": "Goedkoopste uur vandaag" },
-      "most_expensive_hour_today": { "name": "Duurste uur vandaag" },
-      "cheapest_hour_tomorrow": { "name": "Goedkoopste uur morgen" },
-      "most_expensive_hour_tomorrow": { "name": "Duurste uur morgen" },
-      "negative_hours_today": { "name": "Negatieve uren vandaag" },
-      "negative_hours_tomorrow": { "name": "Negatieve uren morgen" },
-      "data_generated": { "name": "Data bijgewerkt" }
+      "average_today": {
+        "name": "Gemiddelde prijs vandaag"
+      },
+      "average_tomorrow": {
+        "name": "Gemiddelde prijs morgen"
+      },
+      "cheapest_hour_today": {
+        "name": "Goedkoopste uur vandaag"
+      },
+      "most_expensive_hour_today": {
+        "name": "Duurste uur vandaag"
+      },
+      "cheapest_hour_tomorrow": {
+        "name": "Goedkoopste uur morgen"
+      },
+      "most_expensive_hour_tomorrow": {
+        "name": "Duurste uur morgen"
+      },
+      "negative_hours_today": {
+        "name": "Negatieve uren vandaag"
+      },
+      "negative_hours_tomorrow": {
+        "name": "Negatieve uren morgen"
+      },
+      "expected_price_tomorrow": {
+        "name": "Verwachte prijs morgen"
+      },
+      "forecast": {
+        "name": "Prijsverwachting"
+      },
+      "next_negative_period": {
+        "name": "Volgende negatieve periode"
+      },
+      "data_generated": {
+        "name": "Data bijgewerkt"
+      }
     }
   }
 }

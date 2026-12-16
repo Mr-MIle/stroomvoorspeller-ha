@@ -6,7 +6,7 @@ De Nederlandse day-ahead stroomprijzen van [stroomvoorspeller.nl](https://stroom
 
 Geen account, geen API-sleutel, geen extra Python-pakketten.
 
-> **Versie 0.1.** Dit is de eerste versie, met de prijzen van vandaag en morgen. De voorspelling voor de dagen daarna en acties zoals "goedkoopste blok" komen in de volgende versies.
+> **Versie 0.2.** Vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna en het signaal "wachten loont". Acties zoals "goedkoopste blok" komen in een volgende versie.
 
 ## Installeren
 
@@ -35,6 +35,10 @@ Kies je leverancier uit de lijst (ongeveer 30 dynamische contracten), of kies "E
 | Goedkoopste uur vandaag / morgen | Begintijd, met de prijs als attribuut |
 | Duurste uur vandaag / morgen | Begintijd, met de prijs als attribuut |
 | Negatieve uren vandaag / morgen | Aantal uren met een beursprijs onder nul |
+| Verwachte prijs morgen | Daggemiddelde voor morgen: de vaste prijs als die er is, anders de voorspelling (attribuut `source`) |
+| Prijsverwachting | Verwacht daggemiddelde voor de eerste dag zonder vaste prijzen, met per dag en per uur de verwachting en de onzekerheidsband |
+| Volgende negatieve periode | Begintijd van de eerstvolgende reeks uren met een negatieve beursprijs, met eind en aantal uren |
+| Wachten loont (aan/uit) | Aan als een voorspeld uur in de komende dagen duidelijk goedkoper is dan het goedkoopste uur met een vaste prijs |
 | Data bijgewerkt | Wanneer stroomvoorspeller.nl het bestand maakte |
 
 De sensoren voor morgen zijn "onbekend" tot de prijzen binnen zijn, meestal rond 13:00.
@@ -53,6 +57,25 @@ Voorbeeld: de prijs van 18:00 vandaag in een template.
 ```
 
 De entiteitsnamen hangen af van de taal van je Home Assistant (`prijs_nu` of `price_now`).
+
+## Voorspelling en "wachten loont"
+
+De voorspelling komt uit het model van stroomvoorspeller.nl en loopt 6 dagen verder dan de vaste prijzen. Het is een schatting met een onzekerheidsband (`low` en `high`), geen vaste prijs. Stuur apparaten op de vaste prijzen; gebruik de voorspelling om te plannen over meerdere dagen.
+
+**Wachten loont** vergelijkt het goedkoopste uur dat nog komt (vaste prijzen) met het goedkoopste voorspelde uur. Hij staat pas aan als dat voorspelde uur goedkoper is, ook als je de bovenkant van de band neemt, en het verschil minstens 1 cent per kWh is zonder btw. Dat is bewust voorzichtig: hij gaat liever te weinig aan dan te vaak. Het attribuut `probably_cheaper_later` rekent met de verwachte prijs zelf en staat dus vaker aan.
+
+Voorbeeld: een thuisaccu alleen vanaf het net laden als wachten niet loont.
+
+```yaml
+condition:
+  - condition: state
+    entity_id: binary_sensor.stroomvoorspeller_wachten_loont
+    state: "off"
+```
+
+**Volgende negatieve periode** kijkt alleen naar de vaste prijzen. Het attribuut `forecast_probable_start` geeft het eerste voorspelde uur met minstens 50% kans op een negatieve prijs.
+
+De grote lijsten (`today`, `tomorrow`, `days`, `hours` enzovoort) staan niet in je database, zodat die niet volloopt.
 
 ## Van de YAML-koppeling overstappen
 

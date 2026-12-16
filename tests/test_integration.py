@@ -66,6 +66,17 @@ async def test_sensors(hass: HomeAssistant, mock_feed, freezer) -> None:
     assert hass.states.get("sensor.stroomvoorspeller_average_price_tomorrow").state == "unknown"
     assert hass.states.get("sensor.stroomvoorspeller_negative_hours_today").state == "0"
 
+    # v0.2: voorspelling, wachten loont, negatieve periode.
+    expected = hass.states.get("sensor.stroomvoorspeller_expected_price_tomorrow")
+    assert expected.attributes["source"] == "forecast"
+    assert expected.attributes["low"] < float(expected.state) < expected.attributes["high"]
+    forecast = hass.states.get("sensor.stroomvoorspeller_price_forecast")
+    assert forecast.attributes["date"] == "2026-12-18"
+    assert len(forecast.attributes["days"]) == 6
+    assert len(forecast.attributes["hours"]) == 144
+    assert hass.states.get("binary_sensor.stroomvoorspeller_waiting_pays_off").state in ("on", "off")
+    assert hass.states.get("sensor.stroomvoorspeller_next_negative_period").state == "unknown"
+
     # User-agent: HA vooraan, integratie herkenbaar.
     headers = mock_feed.mock_calls[0][3]
     assert headers["User-Agent"].startswith("HomeAssistant/")
