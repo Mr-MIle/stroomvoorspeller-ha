@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Stroomvoorspeller",
+        "description": "Kies je energieleverancier. De all-in prijs wordt berekend met zijn opslag. Kies \"Eigen opslag invullen\" als je je eigen opslag wilt opgeven.",
+        "data": {
+          "supplier": "Leverancier"
+        }
+      },
+      "custom": {
+        "title": "Eigen opslag",
+        "description": "Opslag per kWh zonder btw, zoals in je contract.",
+        "data": {
+          "markup": "Opslag per kWh (excl. btw)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "stroomvoorspeller.nl is niet bereikbaar. Probeer het later nog eens."
+    },
+    "abort": {
+      "already_configured": "Stroomvoorspeller is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stroomvoorspeller",
+        "description": "Kies je energieleverancier.",
+        "data": {
+          "supplier": "Leverancier"
+        }
+      },
+      "custom": {
+        "title": "Eigen opslag",
+        "description": "Opslag per kWh zonder btw, zoals in je contract.",
+        "data": {
+          "markup": "Opslag per kWh (excl. btw)"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "stroomvoorspeller.nl is niet bereikbaar. Probeer het later nog eens."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": { "name": "Prijs nu" },
+      "market_price": { "name": "Beursprijs nu" },
+      "price_level": {
+        "name": "Prijsniveau",
+        "state": {
+          "negative": "Negatief",
+          "very_cheap": "Heel goedkoop",
+          "cheap": "Goedkoop",
+          "normal": "Normaal",
+          "pricey": "Duur",
+          "very_pricey": "Heel duur"
+        }
+      },
+      "average_today": { "name": "Gemiddelde prijs vandaag" },
+      "average_tomorrow": { "name": "Gemiddelde prijs morgen" },
+      "cheapest_hour_today": { "name": "Goedkoopste uur vandaag" },
+      "most_expensive_hour_today": { "name": "Duurste uur vandaag" },
+      "cheapest_hour_tomorrow": { "name": "Goedkoopste uur morgen" },
+      "most_expensive_hour_tomorrow": { "name": "Duurste uur morgen" },
+      "negative_hours_today": { "name": "Negatieve uren vandaag" },
+      "negative_hours_tomorrow": { "name": "Negatieve uren morgen" },
+      "data_generated": { "name": "Data bijgewerkt" }
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Stroomvoorspeller",
+        "description": "Choose your energy supplier. The all-in price is calculated with its markup. Pick \"Eigen opslag invullen\" to enter your own markup.",
+        "data": {
+          "supplier": "Supplier"
+        }
+      },
+      "custom": {
+        "title": "Own markup",
+        "description": "Markup per kWh excluding VAT, as on your contract.",
+        "data": {
+          "markup": "Markup per kWh (excl. VAT)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach stroomvoorspeller.nl. Try again later."
+    },
+    "abort": {
+      "already_configured": "Stroomvoorspeller is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stroomvoorspeller",
+        "description": "Choose your energy supplier.",
+        "data": {
+          "supplier": "Supplier"
+        }
+      },
+      "custom": {
+        "title": "Own markup",
+        "description": "Markup per kWh excluding VAT, as on your contract.",
+        "data": {
+          "markup": "Markup per kWh (excl. VAT)"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Could not reach stroomvoorspeller.nl. Try again later."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": { "name": "Price now" },
+      "market_price": { "name": "Market price now" },
+      "price_level": {
+        "name": "Price level",
+        "state": {
+          "negative": "Negative",
+          "very_cheap": "Very cheap",
+          "cheap": "Cheap",
+          "normal": "Normal",
+          "pricey": "Pricey",
+          "very_pricey": "Very pricey"
+        }
+      },
+      "average_today": { "name": "Average price today" },
+      "average_tomorrow": { "name": "Average price tomorrow" },
+      "cheapest_hour_today": { "name": "Cheapest hour today" },
+      "most_expensive_hour_today": { "name": "Most expensive hour today" },
+      "cheapest_hour_tomorrow": { "name": "Cheapest hour tomorrow" },
+      "most_expensive_hour_tomorrow": { "name": "Most expensive hour tomorrow" },
+      "negative_hours_today": { "name": "Negative hours today" },
+      "negative_hours_tomorrow": { "name": "Negative hours tomorrow" },
+      "data_generated": { "name": "Data updated" }
+    }
+  }
+}
