@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.stroomvoorspeller.const import (
     CONF_MARKUP,
@@ -144,3 +145,38 @@ async def test_config_flow_offline(hass: HomeAssistant, aioclient_mock) -> None:
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_actions(hass: HomeAssistant, mock_feed, freezer) -> None:
+    freezer.move_to(datetime(2026, 12, 16, 22, 30, tzinfo=TZ))
+    await _setup(hass, {CONF_SUPPLIER: "average"})
+
+    block = await hass.services.async_call(
+        DOMAIN, "cheapest_block", {"duration": 2, "ready_by": "07:00"},
+        blocking=True, return_response=True,
+    )
+    assert block["start"] == "2026-12-17T02:00:00+01:00"
+    assert block["status"] == "wait"
+
+    plan = await hass.services.async_call(
+        DOMAIN, "charging_plan", {"energy": 20, "power": 11, "ready_by": "2026-12-17 07:00"},
+        blocking=True, return_response=True,
+    )
+    assert [h["start"] for h in plan["hours"]] == [
+        "2026-12-17T02:00:00+01:00", "2026-12-17T03:00:00+01:00"
+    ]
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "cheapest_block", {"duration": 2, "ready_by": "morgen"},
+            blocking=True, return_response=True,
+        )
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "charging_plan", {"energy": 5, "power": 11, "ready_by": "2026-12-01 07:00"},
+            blocking=True, return_response=True,
+        )
+
+    cheap = hass.states.get("binary_sensor.stroomvoorspeller_cheap_now")
+    assert cheap.state in ("on", "off")
+    assert cheap.attributes["level"] in ("negative", "very_cheap", "cheap", "normal", "pricey", "very_pricey")

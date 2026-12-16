@@ -24,6 +24,27 @@ class StroomBinaryDescription(StroomDescription, BinarySensorEntityDescription):
     """Beschrijving van een binary sensor."""
 
 
+CHEAP_LEVELS = ("negative", "very_cheap", "cheap")
+
+
+def _cheap(ctx: Context) -> bool | None:
+    hour = ctx.feed.hour_at(ctx.now)
+    if hour is None or hour.level is None:
+        return None
+    return hour.level in CHEAP_LEVELS
+
+
+def _cheap_attrs(ctx: Context) -> dict[str, Any]:
+    hour = ctx.feed.hour_at(ctx.now)
+    if hour is None:
+        return {}
+    return {
+        "level": hour.level,
+        "price": ctx.all_in(hour),
+        "week_average_all_in": ctx.feed.week_average_all_in,
+    }
+
+
 def _wait(ctx: Context) -> bool | None:
     signal = wait_signal(ctx.feed, ctx.now, ctx.markup)
     return signal["wait"] if signal else None
@@ -37,6 +58,12 @@ def _wait_attrs(ctx: Context) -> dict[str, Any]:
 
 
 BINARY_SENSORS: tuple[StroomBinaryDescription, ...] = (
+    StroomBinaryDescription(
+        key="cheap_now",
+        translation_key="cheap_now",
+        value_fn=_cheap,
+        attrs_fn=_cheap_attrs,
+    ),
     StroomBinaryDescription(
         key="wait_pays_off",
         translation_key="wait_pays_off",

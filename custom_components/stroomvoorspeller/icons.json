@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "cheap_now": { "default": "mdi:cash-check" },
+      "wait_pays_off": { "default": "mdi:timer-sand" }
+    },
+    "sensor": {
+      "price": { "default": "mdi:currency-eur" },
+      "forecast": { "default": "mdi:chart-bell-curve-cumulative" },
+      "next_negative_period": { "default": "mdi:solar-power-variant" }
+    }
+  },
+  "services": {
+    "cheapest_block": { "service": "mdi:clock-start" },
+    "charging_plan": { "service": "mdi:ev-station" }
+  }
+}

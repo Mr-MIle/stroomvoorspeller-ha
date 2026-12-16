@@ -46,6 +46,9 @@
   },
   "entity": {
     "binary_sensor": {
+      "cheap_now": {
+        "name": "Goedkoop nu"
+      },
       "wait_pays_off": {
         "name": "Wachten loont"
       }
@@ -103,6 +106,51 @@
       },
       "data_generated": {
         "name": "Data bijgewerkt"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Stroomvoorspeller is niet ingesteld of niet geladen."
+    },
+    "invalid_ready_by": {
+      "message": "\"{value}\" is geen tijd (07:00) en geen datum met tijd."
+    },
+    "ready_by_in_past": {
+      "message": "\"{value}\" ligt in het verleden."
+    }
+  },
+  "services": {
+    "cheapest_block": {
+      "name": "Goedkoopste blok",
+      "description": "Zoekt het goedkoopste aaneengesloten blok uren dat vóór een tijdstip klaar is, alleen met vaste day-ahead-prijzen. Geeft terug of je nu moet starten.",
+      "fields": {
+        "duration": {
+          "name": "Duur",
+          "description": "Lengte van het programma in hele uren."
+        },
+        "ready_by": {
+          "name": "Klaar vóór",
+          "description": "Tijd (07:00, de eerstvolgende keer) of datum en tijd waarop het klaar moet zijn."
+        }
+      }
+    },
+    "charging_plan": {
+      "name": "Laadplan",
+      "description": "Kiest de goedkoopste losse uren om een hoeveelheid energie te laden vóór een tijdstip, alleen met vaste day-ahead-prijzen. Geeft terug of je nu moet laden.",
+      "fields": {
+        "energy": {
+          "name": "Energie",
+          "description": "Hoeveel kWh erbij moet."
+        },
+        "power": {
+          "name": "Vermogen",
+          "description": "Laadvermogen in kW."
+        },
+        "ready_by": {
+          "name": "Klaar vóór",
+          "description": "Tijd (07:00, de eerstvolgende keer) of datum en tijd waarop het laden klaar moet zijn."
+        }
       }
     }
   }

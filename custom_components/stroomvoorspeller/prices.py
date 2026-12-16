@@ -5,8 +5,9 @@ Dit bestand gebruikt bewust geen Home Assistant-code, zodat het los te testen is
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -323,3 +324,127 @@ def probable_negative_forecast(feed: Feed, threshold: float = 0.5) -> ForecastHo
         if h.p_negative >= threshold:
             return h
     return None
+
+
+# --- Planning (v0.3) -----------------------------------------------------------
+# Dezelfde regels als de blueprints goedkoopste-blok.yaml en auto-laden.yaml op
+# stroomvoorspeller.nl: alleen vaste day-ahead-prijzen, nooit een uur dat al
+# voorbij is, en wachten zolang de prijzen tot de deadline nog niet bekend zijn.
+
+
+def _hour_floor(moment: datetime) -> datetime:
+    return moment.replace(minute=0, second=0, microsecond=0)
+
+
+def _known_enough(hours_known: int, start: datetime, deadline: datetime) -> bool:
+    """Zijn (bijna) alle uren tot de deadline bekend? Eén uur speling, zoals de blueprints."""
+    needed = int((deadline - start).total_seconds() // 3600)
+    return hours_known >= needed - 1
+
+
+def cheapest_block(
+    feed: Feed, now: datetime, duration: int, deadline: datetime, markup: float
+) -> dict:
+    """Goedkoopste aaneengesloten blok van `duration` uur dat vóór `deadline` klaar is."""
+    current = _hour_floor(now)
+    usable = [h for h in feed.hours if h.start >= current and h.start < deadline]
+    known = len(usable)
+    best: list[Hour] | None = None
+    best_sum = 0.0
+    for i in range(len(usable) - duration + 1):
+        block = usable[i : i + duration]
+        if block[-1].end > deadline:
+            continue
+        if any(block[j + 1].start != block[j].end for j in range(len(block) - 1)):
+            continue
+        total = sum(h.market for h in block)
+        if best is None or total < best_sum:
+            best, best_sum = block, total
+    complete = _known_enough(known, current, deadline)
+    # Laatste kans: nu starten is nog net op tijd klaar.
+    last_chance = deadline - HOUR <= current + duration * HOUR <= deadline + HOUR - timedelta(seconds=1)
+
+    if best is not None and complete:
+        status = "start_now" if best[0].start == current else "wait"
+    elif last_chance:
+        status = "start_now"
+    elif best is None and complete:
+        status = "no_block"
+    else:
+        status = "wait"
+
+    result: dict = {
+        "status": status,
+        "start_now": status == "start_now",
+        "prices_complete": complete,
+        "deadline": deadline.isoformat(),
+        "duration_hours": duration,
+    }
+    if best is not None:
+        prices = [feed.all_in(h, markup) for h in best]
+        result.update(
+            start=best[0].start.isoformat(),
+            end=best[-1].end.isoformat(),
+            average_price=round(sum(prices) / len(prices), 5),
+            hours=[{"start": h.start.isoformat(), "price": p} for h, p in zip(best, prices)],
+        )
+    return result
+
+
+def charging_plan(
+    feed: Feed,
+    now: datetime,
+    energy_kwh: float,
+    power_kw: float,
+    deadline: datetime,
+    markup: float,
+) -> dict:
+    """De goedkoopste losse uren om `energy_kwh` te laden met `power_kw` vóór `deadline`."""
+    if power_kw <= 0:
+        raise ValueError("power_kw moet groter dan 0 zijn")
+    needed = max(0, math.ceil(round(energy_kwh / power_kw, 6)))
+    current = _hour_floor(now)
+    usable = [h for h in feed.hours if h.start >= current and h.end <= deadline]
+    complete = _known_enough(len(usable), current, deadline)
+    hours_left = int((deadline - current).total_seconds() // 3600)
+
+    if complete:
+        chosen = sorted(usable, key=lambda h: (h.market, h.start))[:needed]
+        charge_now = any(h.start == current for h in chosen)
+    else:
+        # Nog niet alles bekend: alvast de goedkoopste bekende uren tonen, maar
+        # alleen nu laden als er geen tijd meer is om te wachten.
+        chosen = sorted(usable, key=lambda h: (h.market, h.start))[:needed]
+        charge_now = needed > 0 and hours_left <= needed
+
+    chosen.sort(key=lambda h: h.start)
+    plan = []
+    remaining = energy_kwh
+    cost = 0.0
+    for h in chosen:
+        kwh = min(power_kw, remaining)
+        remaining -= kwh
+        price = feed.all_in(h, markup)
+        cost += kwh * price
+        plan.append({"start": h.start.isoformat(), "end": h.end.isoformat(), "price": price, "kwh": round(kwh, 3)})
+
+    return {
+        "charge_now": charge_now,
+        "prices_complete": complete,
+        "hours_needed": needed,
+        "hours_available": len(usable),
+        "enough_time": len(usable) >= needed or not complete,
+        "deadline": deadline.isoformat(),
+        "estimated_cost": round(cost, 2),
+        "average_price": round(cost / (energy_kwh - remaining), 5) if energy_kwh - remaining > 0 else None,
+        "hours": plan,
+    }
+
+
+def next_deadline(now: datetime, at: time) -> datetime:
+    """Het eerstvolgende moment op dit tijdstip (Nederlandse tijd), strikt na nu."""
+    local = now.astimezone(TZ)
+    candidate = datetime.combine(local.date(), at, TZ)
+    if candidate <= local:
+        candidate = datetime.combine(local.date() + timedelta(days=1), at, TZ)
+    return candidate

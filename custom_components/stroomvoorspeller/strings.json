@@ -46,6 +46,9 @@
   },
   "entity": {
     "binary_sensor": {
+      "cheap_now": {
+        "name": "Cheap now"
+      },
       "wait_pays_off": {
         "name": "Waiting pays off"
       }
@@ -103,6 +106,51 @@
       },
       "data_generated": {
         "name": "Data updated"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Stroomvoorspeller is not set up or not loaded."
+    },
+    "invalid_ready_by": {
+      "message": "\"{value}\" is not a time (07:00) or a date and time."
+    },
+    "ready_by_in_past": {
+      "message": "\"{value}\" is in the past."
+    }
+  },
+  "services": {
+    "cheapest_block": {
+      "name": "Cheapest block",
+      "description": "Finds the cheapest consecutive block of hours that finishes before a given time, using fixed day-ahead prices only. Returns whether to start now.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "Length of the programme in whole hours."
+        },
+        "ready_by": {
+          "name": "Ready by",
+          "description": "Time (07:00, the next occurrence) or date and time by which it must be finished."
+        }
+      }
+    },
+    "charging_plan": {
+      "name": "Charging plan",
+      "description": "Picks the cheapest separate hours to charge an amount of energy before a given time, using fixed day-ahead prices only. Returns whether to charge now.",
+      "fields": {
+        "energy": {
+          "name": "Energy",
+          "description": "How many kWh need to be added."
+        },
+        "power": {
+          "name": "Power",
+          "description": "Charging power in kW."
+        },
+        "ready_by": {
+          "name": "Ready by",
+          "description": "Time (07:00, the next occurrence) or date and time by which charging must be done."
+        }
       }
     }
   }

@@ -6,7 +6,7 @@ De Nederlandse day-ahead stroomprijzen van [stroomvoorspeller.nl](https://stroom
 
 Geen account, geen API-sleutel, geen extra Python-pakketten.
 
-> **Versie 0.2.** Vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna en het signaal "wachten loont". Acties zoals "goedkoopste blok" komen in een volgende versie.
+> **Versie 0.3.** Vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", en twee acties: goedkoopste blok en laadplan.
 
 ## Installeren
 
@@ -38,6 +38,7 @@ Kies je leverancier uit de lijst (ongeveer 30 dynamische contracten), of kies "E
 | Verwachte prijs morgen | Daggemiddelde voor morgen: de vaste prijs als die er is, anders de voorspelling (attribuut `source`) |
 | Prijsverwachting | Verwacht daggemiddelde voor de eerste dag zonder vaste prijzen, met per dag en per uur de verwachting en de onzekerheidsband |
 | Volgende negatieve periode | Begintijd van de eerstvolgende reeks uren met een negatieve beursprijs, met eind en aantal uren |
+| Goedkoop nu (aan/uit) | Aan als het prijsniveau van dit uur `cheap`, `very_cheap` of `negative` is |
 | Wachten loont (aan/uit) | Aan als een voorspeld uur in de komende dagen duidelijk goedkoper is dan het goedkoopste uur met een vaste prijs |
 | Data bijgewerkt | Wanneer stroomvoorspeller.nl het bestand maakte |
 
@@ -76,6 +77,51 @@ condition:
 **Volgende negatieve periode** kijkt alleen naar de vaste prijzen. Het attribuut `forecast_probable_start` geeft het eerste voorspelde uur met minstens 50% kans op een negatieve prijs.
 
 De grote lijsten (`today`, `tomorrow`, `days`, `hours` enzovoort) staan niet in je database, zodat die niet volloopt.
+
+## Acties
+
+Twee acties rekenen een plan uit en geven het antwoord terug (*response*). Ze gebruiken alleen vaste day-ahead-prijzen en dezelfde regels als de [blueprints](https://stroomvoorspeller.nl/home-assistant) op de site: nooit een uur dat al voorbij is, en wachten zolang de prijzen tot je deadline nog niet bekend zijn (die van morgen komen rond 13:00). Is er bijna geen tijd meer, dan zeggen ze toch "nu".
+
+`ready_by` is een tijd (`"07:00"`, de eerstvolgende keer) of een datum met tijd (`"2026-12-24 18:00"`).
+
+**`stroomvoorspeller.cheapest_block`**: het goedkoopste aaneengesloten blok voor een vaatwasser, wasmachine of droger. Geeft onder meer `status` (`start_now`, `wait` of `no_block`), `start`, `end` en `average_price`.
+
+```yaml
+triggers:
+  - trigger: time_pattern
+    minutes: "0"
+    seconds: "10"
+actions:
+  - action: stroomvoorspeller.cheapest_block
+    data:
+      duration: 2
+      ready_by: "07:00"
+    response_variable: blok
+  - if: "{{ blok.start_now }}"
+    then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.vaatwasser
+```
+
+Let op: na de start rekent de actie het uur erna opnieuw en kan ze weer "nu" zeggen. Zorg dat het apparaat maar één keer per cyclus start, bijvoorbeeld met een `input_boolean` die je aanzet als hij gevuld is en die de automatisering na de start uitzet (zoals de blueprint goedkoopste-blok doet).
+
+**`stroomvoorspeller.charging_plan`**: de goedkoopste losse uren om een auto of thuisaccu te laden. Je geeft `energy` (kWh erbij) en `power` (kW). Geeft onder meer `charge_now`, de gekozen uren met prijs en kWh, en `estimated_cost`.
+
+```yaml
+actions:
+  - action: stroomvoorspeller.charging_plan
+    data:
+      energy: 20
+      power: 11
+      ready_by: "07:00"
+    response_variable: plan
+  - action: "{{ 'switch.turn_on' if plan.charge_now else 'switch.turn_off' }}"
+    target:
+      entity_id: switch.laadpaal
+```
+
+Draai zo'n automatisering elk uur, net na het hele uur. Dan rekent hij steeds opnieuw met de prijzen die er op dat moment zijn.
 
 ## Van de YAML-koppeling overstappen
 
