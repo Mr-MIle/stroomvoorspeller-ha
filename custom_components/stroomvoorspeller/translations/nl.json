@@ -27,6 +27,15 @@
     "step": {
       "init": {
         "title": "Stroomvoorspeller",
+        "description": "Wat wil je instellen?",
+        "menu_options": {
+          "supplier": "Leverancier kiezen",
+          "battery": "Mijn batterij koppelen",
+          "battery_off": "Batterij loskoppelen"
+        }
+      },
+      "supplier": {
+        "title": "Stroomvoorspeller",
         "description": "Kies je energieleverancier.",
         "data": {
           "supplier": "Leverancier"
@@ -38,7 +47,40 @@
         "data": {
           "markup": "Opslag per kWh (excl. btw)"
         }
+      },
+      "battery": {
+        "title": "Mijn batterij koppelen",
+        "description": "Plak de koppelcode van [stroomvoorspeller.nl/batterij-besparing]({url}) en kies je sensoren. Gebruik je het Energie-dashboard, dan staan ze er al. Kijk ze wel even na.\n\nHeeft je meter een teller voor dal en een voor normaal, kies ze dan allebei.",
+        "data": {
+          "key": "Koppelcode",
+          "grid_import": "Stroom van het net",
+          "grid_export": "Stroom naar het net",
+          "charged": "In de batterij geladen",
+          "discharged": "Uit de batterij gehaald",
+          "soc": "Hoe vol is de batterij? (mag leeg blijven)"
+        },
+        "data_description": {
+          "key": "Begint met sv1_",
+          "grid_import": "Totaalteller in kWh, meestal van je slimme meter",
+          "grid_export": "Totaalteller in kWh, ook als je geen zonnepanelen hebt",
+          "charged": "Totaalteller in kWh, van je batterij",
+          "discharged": "Totaalteller in kWh, van je batterij",
+          "soc": "Laadtoestand in procenten"
+        }
+      },
+      "battery_off": {
+        "title": "Batterij loskoppelen",
+        "description": "Home Assistant stuurt dan geen meterstanden meer. Wat al verstuurd is, wis je op [je eigen pagina]({url})."
       }
+    },
+    "error": {
+      "cannot_connect": "Het ontvangstpunt is niet bereikbaar. Probeer het later nog eens.",
+      "rejected": "Het ontvangstpunt weigerde de gegevens. Werk de integratie bij en probeer het opnieuw.",
+      "key_invalid": "Dit is geen koppelcode. Hij begint met sv1_ en is 47 tekens lang.",
+      "key_unknown": "Deze koppelcode is niet bekend. Maak op de site een nieuwe.",
+      "not_found": "Deze sensor bestaat niet.",
+      "no_counter": "Deze sensor is geen oplopende teller. Kies een totaal in kWh, geen vermogen in watt en geen dagtotaal dat elke nacht verdwijnt.",
+      "used_twice": "Deze sensor heb je al bij een ander veld gekozen."
     },
     "abort": {
       "cannot_connect": "stroomvoorspeller.nl is niet bereikbaar. Probeer het later nog eens."
@@ -106,6 +148,14 @@
       },
       "data_generated": {
         "name": "Data bijgewerkt"
+      },
+      "battery_sent": {
+        "name": "Batterijgegevens verstuurd tot"
+      }
+    },
+    "button": {
+      "send_battery": {
+        "name": "Batterijgegevens nu versturen"
       }
     }
   },
@@ -118,6 +168,21 @@
     },
     "ready_by_in_past": {
       "message": "\"{value}\" ligt in het verleden."
+    },
+    "battery_cannot_connect": {
+      "message": "Het ontvangstpunt is niet bereikbaar. Home Assistant probeert het vannacht opnieuw."
+    },
+    "battery_rejected": {
+      "message": "Het ontvangstpunt weigerde de gegevens. Werk de integratie bij."
+    },
+    "battery_key_unknown": {
+      "message": "De koppelcode bestaat niet meer. Maak op de site een nieuwe."
+    },
+    "battery_no_statistics": {
+      "message": "Home Assistant heeft nog geen cijfers van alle gekozen sensoren. Wacht een kwartier en probeer het opnieuw."
+    },
+    "battery_no_recorder": {
+      "message": "De recorder van Home Assistant staat uit. Zonder recorder zijn er geen meterstanden om te sturen."
     }
   },
   "services": {
@@ -152,6 +217,12 @@
           "description": "Tijd (07:00, de eerstvolgende keer) of datum en tijd waarop het laden klaar moet zijn."
         }
       }
+    }
+  },
+  "issues": {
+    "battery_key_unknown": {
+      "title": "Batterijkoppeling bestaat niet meer",
+      "description": "De koppelcode is gewist of verlopen. Maak een nieuwe op [stroomvoorspeller.nl/batterij-besparing]({url}) en vul hem in via Configureren, Mijn batterij koppelen."
     }
   }
 }
