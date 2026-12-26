@@ -103,6 +103,10 @@ async def test_options_change_supplier(hass: HomeAssistant, mock_feed, freezer) 
     entry = await _setup(hass, {CONF_SUPPLIER: "average"})
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "supplier"}
+    )
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_SUPPLIER: "custom"}

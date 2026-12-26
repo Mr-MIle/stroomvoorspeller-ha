@@ -27,6 +27,15 @@
     "step": {
       "init": {
         "title": "Stroomvoorspeller",
+        "description": "What do you want to set up?",
+        "menu_options": {
+          "supplier": "Choose supplier",
+          "battery": "Link my battery",
+          "battery_off": "Unlink battery"
+        }
+      },
+      "supplier": {
+        "title": "Stroomvoorspeller",
         "description": "Choose your energy supplier.",
         "data": {
           "supplier": "Supplier"
@@ -38,7 +47,40 @@
         "data": {
           "markup": "Markup per kWh (excl. VAT)"
         }
+      },
+      "battery": {
+        "title": "Link my battery",
+        "description": "Paste the code from [stroomvoorspeller.nl/batterij-besparing]({url}) and choose your sensors. If you use the Energy dashboard they are filled in already; please check them.\n\nIf your meter has separate counters for low and normal tariff, choose both.",
+        "data": {
+          "key": "Link code",
+          "grid_import": "Electricity from the grid",
+          "grid_export": "Electricity to the grid",
+          "charged": "Charged into the battery",
+          "discharged": "Taken from the battery",
+          "soc": "State of charge (optional)"
+        },
+        "data_description": {
+          "key": "Starts with sv1_",
+          "grid_import": "Total counter in kWh, usually from your smart meter",
+          "grid_export": "Total counter in kWh, also if you have no solar panels",
+          "charged": "Total counter in kWh, from your battery",
+          "discharged": "Total counter in kWh, from your battery",
+          "soc": "State of charge in percent"
+        }
+      },
+      "battery_off": {
+        "title": "Unlink battery",
+        "description": "Home Assistant will stop sending meter readings. Delete what was already sent on [your own page]({url})."
       }
+    },
+    "error": {
+      "cannot_connect": "The receiving server cannot be reached. Try again later.",
+      "rejected": "The receiving server refused the data. Update the integration and try again.",
+      "key_invalid": "This is not a link code. It starts with sv1_ and has 47 characters.",
+      "key_unknown": "This link code is unknown. Create a new one on the website.",
+      "not_found": "This sensor does not exist.",
+      "no_counter": "This sensor is not an increasing counter. Choose a total in kWh.",
+      "used_twice": "You already chose this sensor for another field."
     },
     "abort": {
       "cannot_connect": "Could not reach stroomvoorspeller.nl. Try again later."
@@ -106,6 +148,14 @@
       },
       "data_generated": {
         "name": "Data updated"
+      },
+      "battery_sent": {
+        "name": "Battery data sent up to"
+      }
+    },
+    "button": {
+      "send_battery": {
+        "name": "Send battery data now"
       }
     }
   },
@@ -118,6 +168,21 @@
     },
     "ready_by_in_past": {
       "message": "\"{value}\" is in the past."
+    },
+    "battery_cannot_connect": {
+      "message": "The receiving server cannot be reached. Home Assistant will try again tonight."
+    },
+    "battery_rejected": {
+      "message": "The receiving server refused the data. Update the integration."
+    },
+    "battery_key_unknown": {
+      "message": "The link code no longer exists. Create a new one on the website."
+    },
+    "battery_no_statistics": {
+      "message": "Home Assistant has no statistics yet for all chosen sensors. Wait 15 minutes and try again."
+    },
+    "battery_no_recorder": {
+      "message": "The Home Assistant recorder is disabled. Without it there are no meter readings to send."
     }
   },
   "services": {
@@ -152,6 +217,12 @@
           "description": "Time (07:00, the next occurrence) or date and time by which charging must be done."
         }
       }
+    }
+  },
+  "issues": {
+    "battery_key_unknown": {
+      "title": "Battery link no longer exists",
+      "description": "The link code was deleted or has expired. Create a new one on [stroomvoorspeller.nl/batterij-besparing]({url}) and enter it via Configure, Link my battery."
     }
   }
 }

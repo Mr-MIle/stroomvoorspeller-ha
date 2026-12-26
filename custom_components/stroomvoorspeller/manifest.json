@@ -1,6 +1,7 @@
 {
   "domain": "stroomvoorspeller",
   "name": "Stroomvoorspeller",
+  "after_dependencies": ["energy", "recorder"],
   "codeowners": ["@Mr-MIle"],
   "config_flow": true,
   "documentation": "https://github.com/Mr-MIle/stroomvoorspeller-ha",
@@ -8,5 +9,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Mr-MIle/stroomvoorspeller-ha/issues",
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

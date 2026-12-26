@@ -24,6 +24,7 @@ from .const import (
     SUPPLIER_CUSTOM,
     VERSION,
 )
+from .battery import BatteryLink
 from .prices import Feed, next_interval, parse_feed
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,6 +62,7 @@ class StroomvoorspellerCoordinator(DataUpdateCoordinator[Feed]):
             name=DOMAIN,
             update_interval=timedelta(hours=1),
         )
+        self.battery: BatteryLink | None = None
 
     async def _async_update_data(self) -> Feed:
         try:

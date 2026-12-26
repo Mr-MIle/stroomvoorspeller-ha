@@ -12,6 +12,8 @@ Geen account, geen API-sleutel, geen extra Python-pakketten.
 
 **Via HACS (custom repository)**, tot de integratie in de standaardlijst van HACS staat:
 
+Vanaf Home Assistant 2026.11 heet HACS *Marketplace* en zit het ingebouwd: *Instellingen → Marketplace → Via link toevoegen*. In oudere versies:
+
 1. HACS → menu rechtsboven (⋮) → *Custom repositories*.
 2. Repository `https://github.com/Mr-MIle/stroomvoorspeller-ha`, type *Integration*.
 3. Zoek "Stroomvoorspeller", installeer en herstart Home Assistant.
@@ -123,6 +125,12 @@ actions:
 
 Draai zo'n automatisering elk uur, net na het hele uur. Dan rekent hij steeds opnieuw met de prijzen die er op dat moment zijn.
 
+## Batterij koppelen
+
+Wil je zien wat je thuisbatterij bespaart? Maak op [stroomvoorspeller.nl/batterij-besparing](https://stroomvoorspeller.nl/batterij-besparing) een koppelcode en vul die in via *Configureer → Mijn batterij koppelen*. Kies daarna de tellers voor stroom van het net, stroom naar het net, geladen en ontladen. Staat je Energie-dashboard goed, dan zijn ze al ingevuld.
+
+De integratie stuurt bij het koppelen de laatste 9 dagen en daarna elke nacht de vorige dag: tellerstanden per kwartier en, als je die kiest, de laadtoestand. Verder niets. Je krijgt er een sensor bij (*Batterijgegevens verstuurd tot*) en een knop (*Batterijgegevens nu versturen*). Stoppen doe je met *Batterij loskoppelen*; wat al verstuurd is, wis je op de site.
+
 ## Van de YAML-koppeling overstappen
 
 Gebruik je nu de REST-sensor van [stroomvoorspeller.nl/home-assistant](https://stroomvoorspeller.nl/home-assistant)? Die blijft werken; je hoeft niets weg te halen. Wil je over: installeer de integratie, zet je automatiseringen om naar de nieuwe sensoren en haal daarna de `rest:`- en `template:`-blokken uit je `configuration.yaml`. De blueprints van de site werken met beide.
@@ -131,7 +139,7 @@ Gebruik je nu de REST-sensor van [stroomvoorspeller.nl/home-assistant](https://s
 
 Eén bestand ([`ha-v2.json`](https://stroomvoorspeller.nl/data/ha-v2.json)), elk uur. Tussen 12:45 en 15:00 elk kwartier tot de prijzen van morgen binnen zijn. Dat is ongeveer 25 keer per dag. De prijs per uur wordt lokaal bijgewerkt, zonder opnieuw op te halen.
 
-De integratie stuurt geen gegevens over jou of je installatie mee. Alleen de user-agent (`HomeAssistant/<versie> stroomvoorspeller-ha/<versie>`), zodat ik kan tellen hoeveel installaties er zijn.
+Zonder batterijkoppeling stuurt de integratie geen gegevens over jou of je installatie mee. Alleen de user-agent (`HomeAssistant/<versie> stroomvoorspeller-ha/<versie>`), zodat ik kan tellen hoeveel installaties er zijn.
 
 ## Let op
 

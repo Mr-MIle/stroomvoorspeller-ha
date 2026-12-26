@@ -59,6 +59,19 @@ class StroomDescription(EntityDescription):
     attrs_fn: Callable[[Context], dict[str, Any]] | None = None
 
 
+def device_info(entry_id: str) -> DeviceInfo:
+    """Alle entiteiten horen bij één apparaat."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry_id)},
+        name="Stroomvoorspeller",
+        manufacturer="stroomvoorspeller.nl",
+        model="Day-ahead stroomprijzen NL",
+        sw_version=VERSION,
+        entry_type=DeviceEntryType.SERVICE,
+        configuration_url=DOCS_URL,
+    )
+
+
 class StroomEntity(CoordinatorEntity[StroomvoorspellerCoordinator]):
     """Basis: apparaat, attributie en elk kwartier opnieuw rekenen."""
 
@@ -74,15 +87,7 @@ class StroomEntity(CoordinatorEntity[StroomvoorspellerCoordinator]):
         self.entity_description = description
         entry_id = coordinator.config_entry.entry_id
         self._attr_unique_id = f"{entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name="Stroomvoorspeller",
-            manufacturer="stroomvoorspeller.nl",
-            model="Day-ahead stroomprijzen NL",
-            sw_version=VERSION,
-            entry_type=DeviceEntryType.SERVICE,
-            configuration_url=DOCS_URL,
-        )
+        self._attr_device_info = device_info(entry_id)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import PRICE_LEVELS
 from .coordinator import StroomvoorspellerConfigEntry
-from .entity import Context, StroomDescription, StroomEntity
+from .entity import Context, StroomDescription, StroomEntity, device_info
 from .prices import (
     Hour,
     expected_day,
@@ -318,6 +318,34 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     async_add_entities(StroomSensor(coordinator, description) for description in SENSORS)
+    if coordinator.battery:
+        async_add_entities([BatterySentSensor(entry)])
+
+
+class BatterySentSensor(SensorEntity):
+    """Tot wanneer de meterstanden verstuurd zijn."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "battery_sent"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, entry: StroomvoorspellerConfigEntry) -> None:
+        self._link = entry.runtime_data.battery
+        self._attr_unique_id = f"{entry.entry_id}_battery_sent"
+        self._attr_device_info = device_info(entry.entry_id)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._link.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> datetime | None:
+        return self._link.last_reading
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"last_error": self._link.last_error}
 
 
 class StroomSensor(StroomEntity, SensorEntity):
