@@ -132,7 +132,9 @@ De integratie stuurt bij het koppelen de laatste 9 dagen en daarna elke nacht de
 
 ## Van de YAML-koppeling overstappen
 
-Gebruik je nu de REST-sensor van [stroomvoorspeller.nl/home-assistant](https://stroomvoorspeller.nl/home-assistant)? Die blijft werken; je hoeft niets weg te halen. Wil je over: installeer de integratie, zet je automatiseringen om naar de nieuwe sensoren en haal daarna de `rest:`- en `template:`-blokken uit je `configuration.yaml`. De blueprints van de site werken met beide.
+Gebruik je nu de REST-sensor van [stroomvoorspeller.nl/home-assistant](https://stroomvoorspeller.nl/home-assistant)? Die blijft werken; je hoeft niets weg te halen. Wil je over: installeer de integratie, zet je automatiseringen om naar de nieuwe sensoren en haal daarna de `rest:`- en `template:`-blokken uit je `configuration.yaml`. De [overstapgids](https://stroomvoorspeller.nl/home-assistant#overstappen) laat per sensor zien wat de nieuwe is.
+
+De blueprints van de site werken met beide: kies bij *Databron* de sensor *Prijs nu*. Heb je ze vóór 29 december 2026 geïmporteerd, importeer ze dan opnieuw. De oude versie kan de sensor van de integratie niet lezen.
 
 ## Hoe vaak haalt hij op?
 
