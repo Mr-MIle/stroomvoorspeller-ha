@@ -60,7 +60,7 @@
           "soc": "State of charge (optional)"
         },
         "data_description": {
-          "key": "Starts with sv1_",
+          "key": "Starts with sv1_. Already linked? Leave this empty to keep your current code.",
           "grid_import": "Total counter in kWh, usually from your smart meter",
           "grid_export": "Total counter in kWh, also if you have no solar panels",
           "charged": "Total counter in kWh, from your battery",

@@ -105,6 +105,28 @@ async def test_options_flow(hass: HomeAssistant, env) -> None:
     assert (await submit())["errors"] == {"base": "cannot_connect"}
 
 
+async def test_key_stays_secret(hass: HomeAssistant, env) -> None:
+    """De sleutel is afgeschermd, komt niet terug in het formulier en blijft als je hem leeg laat."""
+    env.post(URL + "/v1/standen", json={"ok": True})
+    env.get(URL + "/v1/sleutel", json={"ok": True})
+    entry = await _setup(hass, {"key": KEY, **SENSORS})
+    options = hass.config_entries.options
+    result = await options.async_init(entry.entry_id)
+    result = await options.async_configure(result["flow_id"], {"next_step_id": "battery"})
+    fields = {str(marker): (marker, selector) for marker, selector in result["data_schema"].schema.items()}
+    marker, selector = fields["key"]
+    assert selector.config["type"] == "password"
+    assert not (marker.description or {}).get("suggested_value")
+    assert KEY not in repr([(m.description, m.default) for m, _ in fields.values()])
+    assert fields["charged"][0].description["suggested_value"] == ["sensor.geladen"]
+
+    changed = {**SENSORS, "grid_import": ["sensor.dal"]}
+    result = await options.async_configure(result["flow_id"], changed)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options["battery"] == {"key": KEY, **changed}
+
+
 async def test_link_survives_supplier_change(hass: HomeAssistant, env, feed_raw) -> None:
     env.post(URL + "/v1/standen", json={"ok": True})
     entry = await _setup(hass, {"key": KEY, **SENSORS})

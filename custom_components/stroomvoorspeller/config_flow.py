@@ -26,6 +26,8 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from . import const
@@ -65,6 +67,10 @@ MARKUP_SELECTOR = NumberSelector(
 
 METER_SELECTOR = EntitySelector(
     EntitySelectorConfig(domain="sensor", device_class="energy", multiple=True)
+)
+# De koppelcode is een geheim: afgeschermd, en zonder dat de browser een opgeslagen wachtwoord invult.
+KEY_SELECTOR = TextSelector(
+    TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="new-password")
 )
 SOC_SELECTOR = EntitySelector(EntitySelectorConfig(domain="sensor", device_class="battery"))
 
@@ -187,9 +193,11 @@ class StroomvoorspellerOptionsFlow(OptionsFlow):
     async def async_step_battery(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Sleutel plakken en sensoren kiezen."""
         errors: dict[str, str] = {}
+        saved = self.config_entry.options.get(CONF_BATTERY)
         if user_input is not None:
             # Ook goed als iemand de hele link plakt in plaats van alleen de sleutel.
-            match = KEY_PATTERN.search(user_input[CONF_KEY])
+            # Leeg gelaten: de opgeslagen sleutel blijft.
+            match = KEY_PATTERN.search(user_input.get(CONF_KEY) or (saved or {}).get(CONF_KEY, ""))
             errors = check_meters(self.hass, user_input)
             if match is None:
                 errors[CONF_KEY] = "key_invalid"
@@ -201,15 +209,16 @@ class StroomvoorspellerOptionsFlow(OptionsFlow):
             if not errors:
                 return self._save({CONF_BATTERY: {**user_input, CONF_KEY: match[0]}})
             suggested = user_input
+        elif saved is not None:
+            # De opgeslagen sleutel gaat niet terug naar het scherm.
+            suggested = {k: v for k, v in saved.items() if k != CONF_KEY}
         else:
-            suggested = self.config_entry.options.get(CONF_BATTERY)
-            if suggested is None:
-                found = await async_energy_defaults(self.hass)
-                suggested = {k: v[0] if k == CONF_SOC else v for k, v in found.items()}
+            found = await async_energy_defaults(self.hass)
+            suggested = {k: v[0] if k == CONF_SOC else v for k, v in found.items()}
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_KEY): TextSelector(),
+                (vol.Optional if saved else vol.Required)(CONF_KEY): KEY_SELECTOR,
                 **{vol.Required(field): METER_SELECTOR for field in METERS},
                 vol.Optional(CONF_SOC): SOC_SELECTOR,
             }

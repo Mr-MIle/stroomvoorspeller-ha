@@ -60,7 +60,7 @@
           "soc": "Hoe vol is de batterij? (mag leeg blijven)"
         },
         "data_description": {
-          "key": "Begint met sv1_",
+          "key": "Begint met sv1_. Al gekoppeld? Laat dit leeg om je huidige code te houden.",
           "grid_import": "Totaalteller in kWh, meestal van je slimme meter",
           "grid_export": "Totaalteller in kWh, ook als je geen zonnepanelen hebt",
           "charged": "Totaalteller in kWh, van je batterij",
