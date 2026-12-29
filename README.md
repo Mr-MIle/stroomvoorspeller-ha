@@ -109,11 +109,20 @@ Let op: na de start rekent de actie het uur erna opnieuw en kan ze weer "nu" zeg
 
 **`stroomvoorspeller.charging_plan`**: de goedkoopste losse uren om een auto of thuisaccu te laden. Je geeft `energy` (kWh erbij) en `power` (kW). Geeft onder meer `charge_now`, de gekozen uren met prijs en kWh, en `estimated_cost`.
 
+Dit voorbeeld laadt een auto met een accu van 60 kWh tot 80%. Het kijkt elk uur opnieuw en vraagt alleen wat er nog bij moet.
+
 ```yaml
+triggers:
+  - trigger: time_pattern
+    minutes: "0"
+    seconds: "10"
+conditions:
+  - condition: template
+    value_template: "{{ is_number(states('sensor.auto_accu')) }}"
 actions:
   - action: stroomvoorspeller.charging_plan
     data:
-      energy: 20
+      energy: "{{ [(80 - states('sensor.auto_accu') | float) / 100 * 60, 0] | max }}"
       power: 11
       ready_by: "07:00"
     response_variable: plan
@@ -122,7 +131,7 @@ actions:
       entity_id: switch.laadpaal
 ```
 
-Draai zo'n automatisering elk uur, net na het hele uur. Dan rekent hij steeds opnieuw met de prijzen die er op dat moment zijn.
+Vul bij `energy` geen vast getal in als je elk uur opnieuw rekent. De actie weet niet wat er al geladen is, en laadt dan te lang door. Heb je geen sensor met de accustand, gebruik dan de blueprint [Auto laden](https://stroomvoorspeller.nl/home-assistant#bp-auto). Die werkt met een vast aantal kWh.
 
 ## Batterij koppelen
 
@@ -134,7 +143,7 @@ De integratie stuurt bij het koppelen de laatste 9 dagen en daarna elke nacht de
 
 Gebruik je nu de REST-sensor van [stroomvoorspeller.nl/home-assistant](https://stroomvoorspeller.nl/home-assistant)? Die blijft werken; je hoeft niets weg te halen. Wil je over: installeer de integratie, zet je automatiseringen om naar de nieuwe sensoren en haal daarna de `rest:`- en `template:`-blokken uit je `configuration.yaml`. De [overstapgids](https://stroomvoorspeller.nl/home-assistant#overstappen) laat per sensor zien wat de nieuwe is.
 
-De blueprints van de site werken met beide: kies bij *Databron* de sensor *Prijs nu*. Heb je ze vóór 29 december 2026 geïmporteerd, importeer ze dan opnieuw. De oude versie kan de sensor van de integratie niet lezen.
+De blueprints van de site werken met beide: kies bij *Databron* de sensor *Prijs nu*. Heb je ze vóór 30 december 2026 geïmporteerd, importeer ze dan opnieuw. De oude versie kan de sensor van de integratie niet lezen.
 
 ## Hoe vaak haalt hij op?
 
