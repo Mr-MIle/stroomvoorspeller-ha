@@ -6,17 +6,16 @@ De Nederlandse day-ahead stroomprijzen van [stroomvoorspeller.nl](https://stroom
 
 Geen account, geen API-sleutel, geen extra Python-pakketten.
 
-> **Versie 0.3.** Vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", en twee acties: goedkoopste blok en laadplan.
+> **Versie 0.4.** Vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", twee acties (goedkoopste blok en laadplan) en een koppeling voor je thuisbatterij.
 
 ## Installeren
 
-**Via HACS (custom repository)**, tot de integratie in de standaardlijst van HACS staat:
+**Via HACS:**
 
-Vanaf Home Assistant 2026.11 heet HACS *Marketplace* en zit het ingebouwd: *Instellingen → Marketplace → Via link toevoegen*. In oudere versies:
+1. Open HACS en zoek "Stroomvoorspeller". Vanaf Home Assistant 2026.11 heet HACS *Marketplace* en vind je het onder *Instellingen → Marketplace*.
+2. Installeer de integratie en herstart Home Assistant.
 
-1. HACS → menu rechtsboven (⋮) → *Custom repositories*.
-2. Repository `https://github.com/Mr-MIle/stroomvoorspeller-ha`, type *Integration*.
-3. Zoek "Stroomvoorspeller", installeer en herstart Home Assistant.
+Vind je hem niet? Voeg de repository dan zelf toe: `https://github.com/Mr-MIle/stroomvoorspeller-ha`, type *Integration*. Dat doe je in HACS via het menu rechtsboven (⋮) → *Custom repositories*, en in Marketplace via *Via link toevoegen*.
 
 **Handmatig:** kopieer de map `custom_components/stroomvoorspeller` naar `config/custom_components/` en herstart.
 
