@@ -259,8 +259,8 @@ async def test_first_send_retries(hass: HomeAssistant, env, monkeypatch, code: s
         return 5
 
     monkeypatch.setattr(battery.BatteryLink, "_async_send", fail_once)
-    # 10:00 UTC: ruim buiten het nachtelijke moment.
-    now = dt_util.utcnow().replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    # 12:00 lokale tijd: ruim buiten het nachtelijke moment. De testomgeving draait niet op UTC.
+    now = dt_util.now().replace(hour=12, minute=0, second=0, microsecond=0) + timedelta(days=1)
     freeze = pytest.importorskip("freezegun").freeze_time(now)
     with freeze:
         await _setup(hass, {"key": KEY, **SENSORS})
