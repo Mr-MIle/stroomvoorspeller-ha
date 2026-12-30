@@ -4,7 +4,7 @@ De Nederlandse day-ahead stroomprijzen van [stroomvoorspeller.nl](https://stroom
 
 *English: Dutch day-ahead electricity prices from stroomvoorspeller.nl, with the all-in price for your own supplier. No account or API key needed.*
 
-Geen account, geen API-sleutel, geen extra Python-pakketten.
+Geen account, geen API-sleutel, geen extra Python-pakketten. Werkt vanaf Home Assistant 2025.3.
 
 > **Versie 0.5.** Een kaart voor je dashboard, vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", twee acties (goedkoopste blok en laadplan) en een koppeling voor je thuisbatterij.
 
