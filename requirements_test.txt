@@ -1,3 +1,5 @@
 pytest-homeassistant-custom-component
 # De versie die Home Assistant 2026.10 zelf vraagt; de nieuwste mist recover_adapter en breekt de testfixtures.
 habluetooth==7.1.2
+# De dashboardkaart hangt aan de frontend; die zit niet in het testpakket.
+home-assistant-frontend

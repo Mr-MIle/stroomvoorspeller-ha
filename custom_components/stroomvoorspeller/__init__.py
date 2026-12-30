@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .battery import BatteryLink
-from .const import CONF_BATTERY, DOMAIN
+from .const import CARD_URL, CONF_BATTERY, DOMAIN, VERSION
 from .coordinator import StroomvoorspellerConfigEntry, StroomvoorspellerCoordinator
 from .services import async_setup_services
 
@@ -18,8 +22,12 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Acties registreren."""
+    """Acties en de dashboardkaart registreren."""
     async_setup_services(hass)
+    card = Path(__file__).parent / "www" / "stroomvoorspeller-card.js"
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), True)])
+    # De versie in het adres zorgt dat browsers na een update de nieuwe kaart ophalen.
+    add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
     return True
 
 

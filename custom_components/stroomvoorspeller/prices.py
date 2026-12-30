@@ -78,6 +78,30 @@ class Feed:
         """Consumentenprijs incl. btw: (markt + opslag + energiebelasting) x btw."""
         return self.price(hour.start, hour.market, markup)
 
+    def forecast_level(self, hour: ForecastHour) -> str | None:
+        """Prijsniveau van een voorspeld uur, met dezelfde regel als de vaste uren in de feed.
+
+        De site rekent met de gemiddelde opslag, zodat het niveau niet van je leverancier afhangt.
+        """
+        average = self.suppliers.get("average")
+        if average is None:
+            return None
+        price = self.price(hour.start, hour.market, average.markup_per_kwh)
+        if price < 0:
+            return "negative"
+        week = self.week_average_all_in
+        if week is None:
+            return None
+        if price < week * 0.70:
+            return "very_cheap"
+        if price < week * 0.90:
+            return "cheap"
+        if price > week * 1.30:
+            return "very_pricey"
+        if price > week * 1.10:
+            return "pricey"
+        return "normal"
+
     def hour_at(self, moment: datetime) -> Hour | None:
         """Het uur waar dit moment in valt."""
         for hour in self.hours:

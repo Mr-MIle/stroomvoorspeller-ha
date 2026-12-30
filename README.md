@@ -6,16 +6,16 @@ De Nederlandse day-ahead stroomprijzen van [stroomvoorspeller.nl](https://stroom
 
 Geen account, geen API-sleutel, geen extra Python-pakketten.
 
-> **Versie 0.4.** Vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", twee acties (goedkoopste blok en laadplan) en een koppeling voor je thuisbatterij.
+> **Versie 0.5.** Een kaart voor je dashboard, vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", twee acties (goedkoopste blok en laadplan) en een koppeling voor je thuisbatterij.
 
 ## Installeren
 
-**Via HACS:**
+**Via de Marketplace:**
 
-1. Open HACS en zoek "Stroomvoorspeller". Vanaf Home Assistant 2026.11 heet HACS *Marketplace* en vind je het onder *Instellingen → Marketplace*.
+1. Ga naar *Instellingen → Marketplace* en zoek "Stroomvoorspeller". Heb je een Home Assistant van vóór 2026.11, dan heet de Marketplace nog HACS en staat die in de zijbalk.
 2. Installeer de integratie en herstart Home Assistant.
 
-Vind je hem niet? Voeg de repository dan zelf toe: `https://github.com/Mr-MIle/stroomvoorspeller-ha`, type *Integration*. Dat doe je in HACS via het menu rechtsboven (⋮) → *Custom repositories*, en in Marketplace via *Via link toevoegen*.
+Vind je hem niet? Voeg de repository dan zelf toe: `https://github.com/Mr-MIle/stroomvoorspeller-ha`, type *Integration*. Dat doe je in de Marketplace via *Via link toevoegen*, en in HACS via het menu rechtsboven (⋮) → *Custom repositories*.
 
 **Handmatig:** kopieer de map `custom_components/stroomvoorspeller` naar `config/custom_components/` en herstart.
 
@@ -24,6 +24,25 @@ Vind je hem niet? Voeg de repository dan zelf toe: `https://github.com/Mr-MIle/s
 *Instellingen → Apparaten en diensten → Integratie toevoegen → Stroomvoorspeller.*
 
 Kies je leverancier uit de lijst (ongeveer 30 dynamische contracten), of kies "Eigen opslag invullen" en vul je opslag per kWh zonder btw in. Later wisselen kan via *Configureren*; de sensoren rekenen dan meteen opnieuw.
+
+## Dashboardkaart
+
+De kaart zit in de integratie, dus je hoeft er niets bij te installeren. Je ziet de vaste prijzen als doorgetrokken lijn en de voorspelling als stippellijn, met een grijze band voor de onzekerheid. De kleur laat zien of een uur goedkoop of duur is, vergeleken met het gemiddelde van de afgelopen 7 dagen. Wijs een uur aan (of tik erop) voor de prijs van dat uur.
+
+1. Open je dashboard, klik op het potlood en kies *Kaart toevoegen*.
+2. Zoek "Stroomvoorspeller".
+3. Kies hoeveel dagen je wilt zien, van 3 tot 7.
+
+Of in YAML:
+
+```yaml
+type: custom:stroomvoorspeller-card
+days: 4
+```
+
+Zie je de kaart niet na een update? Herstart Home Assistant en ververs daarna de pagina in je browser. In de app helpt afsluiten en opnieuw openen.
+
+De voorspelling loopt tot 6 dagen na de laatste vaste prijs. Vóór ongeveer 13:00 zijn de prijzen van morgen er nog niet, en dan is een grafiek van 7 dagen een paar uur korter.
 
 ## Sensoren
 

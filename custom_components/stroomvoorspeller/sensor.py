@@ -208,6 +208,7 @@ def _forecast_attrs(ctx: Context) -> dict[str, Any]:
                 "all_in_low": feed.price(h.start, h.low, ctx.markup),
                 "all_in_high": feed.price(h.start, h.high, ctx.markup),
                 "p_negative": h.p_negative,
+                "level": feed.forecast_level(h),
             }
             for h in feed.forecast
         ],

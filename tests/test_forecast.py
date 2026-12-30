@@ -113,3 +113,14 @@ def test_probable_negative(feed_raw):
     feed = parse_feed(raw)
     assert probable_negative_forecast(feed).start == feed.forecast[30].start
     assert probable_negative_forecast(parse_feed(feed_raw)) is None
+
+
+def test_forecast_level_follows_site_rule(feed_raw):
+    """De feed geeft vaste uren al een niveau; onze regel moet daar hetzelfde uit halen."""
+    feed = parse_feed(feed_raw)
+    seen = {feed.forecast_level(h) for h in feed.hours}
+    assert len(seen) >= 2
+    assert all(feed.forecast_level(h) == h.level for h in feed.hours)
+
+    feed.week_average_all_in = None
+    assert feed.forecast_level(feed.forecast[0]) is None
