@@ -62,6 +62,8 @@ De voorspelling loopt tot 6 dagen na de laatste vaste prijs. Vóór ongeveer 13:
 | Wachten loont (aan/uit) | Aan als een voorspeld uur in de komende dagen duidelijk goedkoper is dan het goedkoopste uur met een vaste prijs |
 | Data bijgewerkt | Wanneer stroomvoorspeller.nl het bestand maakte |
 
+Heb je je thuisbatterij gekoppeld via de site, dan komen er sensoren voor je besparing bij. Zie [Batterij koppelen](#batterij-koppelen).
+
 De sensoren voor morgen zijn "onbekend" tot de prijzen binnen zijn, meestal rond 13:00.
 
 **Prijs nu** heeft de volledige uurlijsten als attributen:
@@ -154,9 +156,11 @@ Vul bij `energy` geen vast getal in als je elk uur opnieuw rekent. De actie weet
 
 ## Batterij koppelen
 
+> **Alleen als je je batterij koppelt.** De sensoren in dit hoofdstuk verschijnen pas als je op stroomvoorspeller.nl een koppelcode hebt gemaakt en die in Home Assistant hebt ingevuld. Koppel je niets, dan merk je hier niets van en stuurt de integratie geen meterstanden.
+
 Wil je zien wat je thuisbatterij bespaart? Maak op [stroomvoorspeller.nl/batterij-besparing](https://stroomvoorspeller.nl/batterij-besparing) een koppelcode en vul die in via *Configureer → Mijn batterij koppelen*. Kies daarna de tellers voor stroom van het net, stroom naar het net, geladen en ontladen. Staat je Energie-dashboard goed, dan zijn ze al ingevuld.
 
-De integratie stuurt bij het koppelen de laatste 9 dagen en daarna elke nacht de vorige dag: tellerstanden per kwartier en, als je die kiest, de laadtoestand. Verder niets. Je krijgt er deze sensoren bij:
+De integratie stuurt bij het koppelen de laatste 9 dagen en daarna elke nacht de vorige dag: tellerstanden per kwartier en, als je die kiest, de laadtoestand. Verder niets. Na het koppelen krijg je deze sensoren erbij:
 
 | Sensor | Wat |
 |---|---|
@@ -168,6 +172,7 @@ Een minbedrag betekent dat de batterij je die dag geld kostte. Dat kan: laadt hi
 
 Home Assistant rekent de besparing zelf uit, met hetzelfde model als de site, de kwartierprijzen van de beurs en de tarieven van je leverancier. Er gaan geen extra gegevens naar buiten. Goed om te weten:
 
+- De berekening is nieuw en nog niet met een echte batterij nagekeken. Klopt er iets niet, meld het dan bij de [issues](https://github.com/Mr-MIle/stroomvoorspeller-ha/issues).
 - Er wordt gerekend zonder salderen, ook voor dagen vóór 2027.
 - Heb je een eigen opslag ingevuld, dan telt voor teruglevering het gemiddelde van alle leveranciers.
 - Op de site kun je een andere leverancier kiezen. Dan wijkt het bedrag af.
