@@ -38,6 +38,16 @@ def env(aioclient_mock, feed_raw, monkeypatch):
     return aioclient_mock
 
 
+@pytest.fixture(autouse=True)
+def no_prices(request, monkeypatch):
+    """Deze tests gaan over het versturen; de besparing staat in test_savings.py."""
+    if request.module.__name__.endswith("test_battery"):
+        async def nothing(self) -> None:
+            return None
+
+        monkeypatch.setattr(battery.BatteryLink, "_async_update_savings", nothing)
+
+
 async def _setup(hass: HomeAssistant, battery_options: dict | None = None) -> MockConfigEntry:
     for ids in SENSORS.values():
         for entity_id in ids:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -14,13 +14,16 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import CURRENCY_EURO, EntityCategory, UnitOfEnergy, UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.util import dt as dt_util
 
 from .const import PRICE_LEVELS
 from .coordinator import StroomvoorspellerConfigEntry
 from .entity import Context, StroomDescription, StroomEntity, device_info
 from .prices import (
+    TZ,
     Hour,
     expected_day,
     forecast_days,
@@ -320,7 +323,9 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities(StroomSensor(coordinator, description) for description in SENSORS)
     if coordinator.battery:
-        async_add_entities([BatterySentSensor(entry)])
+        async_add_entities(
+            [BatterySentSensor(entry), SavedYesterdaySensor(entry), SavedMonthSensor(entry)]
+        )
 
 
 class BatterySentSensor(SensorEntity):
@@ -347,6 +352,73 @@ class BatterySentSensor(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"last_error": self._link.last_error}
+
+
+class SavedSensor(SensorEntity):
+    """Basis voor de besparing van je batterij, in euro."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = CURRENCY_EURO
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, entry: StroomvoorspellerConfigEntry) -> None:
+        self._link = entry.runtime_data.battery
+        self._attr_unique_id = f"{entry.entry_id}_{self._attr_translation_key}"
+        self._attr_device_info = device_info(entry.entry_id)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._link.async_add_listener(self.async_write_ha_state))
+        # Elk uur opnieuw, zodat "gisteren" en "deze maand" na middernacht kloppen.
+        self.async_on_remove(
+            async_track_time_change(self.hass, self._tick, minute=0, second=5)
+        )
+
+    @callback
+    def _tick(self, _now: datetime) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def _yesterday(self) -> date:
+        return dt_util.utcnow().astimezone(TZ).date() - timedelta(days=1)
+
+    def _days(self) -> dict[str, dict[str, float]]:
+        raise NotImplementedError
+
+    @property
+    def native_value(self) -> float | None:
+        days = self._days()
+        return round(sum(d["saved"] for d in days.values()), 2) if days else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        days = self._days()
+        return {
+            "charged_kwh": round(sum(d["charged"] for d in days.values()), 2),
+            "discharged_kwh": round(sum(d["discharged"] for d in days.values()), 2),
+            "days": len(days),
+        }
+
+
+class SavedYesterdaySensor(SavedSensor):
+    """Bespaard gisteren. Onbekend tot de dag 's nachts is uitgerekend."""
+
+    _attr_translation_key = "battery_saved_yesterday"
+
+    def _days(self) -> dict[str, dict[str, float]]:
+        key = self._yesterday.isoformat()
+        return {key: self._link.days[key]} if key in self._link.days else {}
+
+
+class SavedMonthSensor(SavedSensor):
+    """Bespaard in de maand van gisteren; op de 1e zie je dus nog de hele vorige maand."""
+
+    _attr_translation_key = "battery_saved_month"
+
+    def _days(self) -> dict[str, dict[str, float]]:
+        month = self._yesterday.isoformat()[:7]
+        return {day: v for day, v in self._link.days.items() if day.startswith(month)}
 
 
 class StroomSensor(StroomEntity, SensorEntity):

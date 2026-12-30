@@ -10,6 +10,7 @@ import asyncio
 import logging
 import random
 import re
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
@@ -28,6 +29,7 @@ from homeassistant.util import dt as dt_util
 
 from . import const
 from .const import (
+    ARCHIVE_URL,
     BATTERY_PAGE,
     CONF_BATTERY,
     CONF_CHARGED,
@@ -38,8 +40,11 @@ from .const import (
     CONF_SOC,
     DOMAIN,
     METERS,
+    SUPPLIER_AVERAGE,
     VERSION,
 )
+from .prices import TZ
+from .savings import RULES_FROM, Tariff, day_savings, parse_quarters
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +55,8 @@ HISTORY = timedelta(days=9)
 MAX_ROWS = 900
 ENERGY_UNITS = {"energy": "kWh"}
 ISSUE_KEY = "battery_key_unknown"
+MIN_ROWS = 72  # minder standen op een dag: te veel gaten om nog compleet te worden
+KEEP_DAYS = 62  # genoeg voor "deze maand"; de hele geschiedenis staat op de site
 
 
 class BatteryError(Exception):
@@ -180,9 +187,12 @@ class BatteryLink:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
+        self._entry = entry
         self.config: dict[str, Any] = dict(entry.options[CONF_BATTERY])
         self.last_reading: datetime | None = None
         self.last_error: str | None = None
+        # Besparing per dag, hier in huis uitgerekend: {"2026-12-30": {"saved": .., "charged": .., ..}}
+        self.days: dict[str, dict[str, float]] = {}
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.battery.{entry.entry_id}")
         self._lock = asyncio.Lock()
         self._unsub: list[CALLBACK_TYPE] = []
@@ -193,7 +203,9 @@ class BatteryLink:
         saved = await self._store.async_load() or {}
         # Andere sleutel of andere sensoren: opnieuw beginnen.
         if saved.get("config") == self._fingerprint():
-            self.last_reading = dt_util.utc_from_timestamp(saved["last"])
+            if saved.get("last"):
+                self.last_reading = dt_util.utc_from_timestamp(saved["last"])
+            self.days = saved.get("days", {})
         # Willekeurig moment, zodat niet alle installaties tegelijk sturen.
         minute = random.randint(15, 179)
         self._unsub.append(
@@ -227,8 +239,11 @@ class BatteryLink:
             self._unsub.append(
                 async_call_later(self.hass, random.randint(60, 600), self._async_scheduled)
             )
+        else:
+            await self.async_update_savings()
 
     async def _async_scheduled(self, _now: datetime | None = None) -> None:
+        await self.async_update_savings()
         try:
             await self.async_send()
         except BatteryError as err:
@@ -261,22 +276,26 @@ class BatteryLink:
                 for update in list(self._listeners):
                     update()
 
-    async def _async_send(self) -> int:
+    async def _async_statistics(self, start: datetime) -> dict[str, list[dict[str, Any]]]:
+        """De cijfers per 5 minuten van alle gekozen sensoren."""
         from homeassistant.components.recorder import get_instance
         from homeassistant.components.recorder.statistics import statistics_during_period
 
-        now = dt_util.utcnow()
-        start = max(now - HISTORY, self.last_reading or now - HISTORY)
         ids = {entity_id for field in METERS for entity_id in self.config[field]}
         if self.config.get(CONF_SOC):
             ids.add(self.config[CONF_SOC])
         try:
-            stats = await get_instance(self.hass).async_add_executor_job(
+            return await get_instance(self.hass).async_add_executor_job(
                 statistics_during_period, self.hass, start - timedelta(minutes=10), None, ids,
                 "5minute", ENERGY_UNITS, {"sum", "mean"},
             )
         except KeyError as err:  # recorder staat uit
             raise BatteryError("no_recorder") from err
+
+    async def _async_send(self) -> int:
+        now = dt_util.utcnow()
+        start = max(now - HISTORY, self.last_reading or now - HISTORY)
+        stats = await self._async_statistics(start)
         rows = build_rows(stats, self.config, self.last_reading.timestamp() if self.last_reading else 0)
         if not rows:
             # De knop 2 keer binnen een kwartier is geen fout; een dag lang niets wel.
@@ -290,7 +309,64 @@ class BatteryLink:
                 {"v": 1, "bron": f"ha/{VERSION}", "standen": part},
             )
             self.last_reading = dt_util.utc_from_timestamp(part[-1][0])
-            await self._store.async_save(
-                {"config": self._fingerprint(), "last": part[-1][0]}
-            )
+            await self._async_save()
         return len(rows)
+
+    async def _async_save(self) -> None:
+        last = int(self.last_reading.timestamp()) if self.last_reading else None
+        await self._store.async_save({"config": self._fingerprint(), "last": last, "days": self.days})
+
+    async def async_update_savings(self) -> None:
+        """De besparing van de dagen die nog ontbreken. Lukt het niet, dan volgende nacht weer."""
+        try:
+            await self._async_update_savings()
+        except (BatteryError, aiohttp.ClientError, TimeoutError, KeyError, TypeError, ValueError) as err:
+            _LOGGER.debug("Besparing niet uitgerekend: %r", err)
+
+    async def _async_update_savings(self) -> None:
+        today = dt_util.utcnow().astimezone(TZ).date()
+        # De oudste dag in de statistieken is nooit compleet.
+        wanted = {
+            day for i in range(1, HISTORY.days)
+            if (day := (today - timedelta(days=i)).isoformat()) not in self.days
+        }
+        if not wanted:
+            return
+        rows = build_rows(await self._async_statistics(dt_util.utcnow() - HISTORY), self.config, 0)
+        # Alleen prijzen ophalen voor dagen die compleet kunnen worden.
+        count = Counter(dt_util.utc_from_timestamp(row[0]).astimezone(TZ).date().isoformat() for row in rows)
+        covered = {day for day, n in count.items() if n >= MIN_ROWS}
+        prices: dict[int, tuple[float, str]] = {}
+        for month in sorted({day[:7] for day in wanted & covered}):
+            prices.update(await self._async_quarters(month))
+        found = day_savings(rows, prices, self._tariff(today.year))
+        new = {day: value for day, value in found.items() if day in wanted}
+        if not new:
+            return
+        oldest = (today - timedelta(days=KEEP_DAYS)).isoformat()
+        self.days = {day: v for day, v in sorted({**self.days, **new}.items()) if day >= oldest}
+        await self._async_save()
+        for update in list(self._listeners):
+            update()
+
+    async def _async_quarters(self, month: str) -> dict[int, tuple[float, str]]:
+        async with asyncio.timeout(30):
+            resp = await async_get_clientsession(self.hass).get(
+                ARCHIVE_URL.format(month=month),
+                headers={"User-Agent": f"HomeAssistant/{HA_VERSION} stroomvoorspeller-ha/{VERSION}"},
+            )
+            resp.raise_for_status()
+            return parse_quarters(await resp.json(content_type=None))
+
+    def _tariff(self, year: int) -> Tariff:
+        """Tarief van je eigen leverancier. Vul je zelf een opslag in, dan telt de gemiddelde teruglevering."""
+        coordinator = self._entry.runtime_data
+        feed = coordinator.data
+        year = max(year, RULES_FROM)
+        supplier = feed.suppliers.get(coordinator.supplier_id) or feed.suppliers.get(SUPPLIER_AVERAGE)
+        return Tariff(
+            markup=coordinator.markup,
+            energy_tax=feed.energy_tax(datetime(year, 7, 1, tzinfo=TZ)),
+            vat_factor=feed.vat_factor,
+            feed_in=supplier.feed_in_for(year) if supplier else 0.0,
+        )

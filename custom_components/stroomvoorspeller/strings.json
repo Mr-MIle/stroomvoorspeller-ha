@@ -151,6 +151,12 @@
       },
       "battery_sent": {
         "name": "Battery data sent up to"
+      },
+      "battery_saved_yesterday": {
+        "name": "Battery savings yesterday"
+      },
+      "battery_saved_month": {
+        "name": "Battery savings this month"
       }
     },
     "button": {

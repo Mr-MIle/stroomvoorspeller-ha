@@ -22,6 +22,13 @@ class Supplier:
     id: str
     name: str
     markup_per_kwh: float
+    # Per jaar wat je bij teruglevering bovenop de marktprijs krijgt (of betaalt, als het negatief is).
+    feed_in: dict[int, float] = field(default_factory=dict)
+
+    def feed_in_for(self, year: int) -> float:
+        """Het bedrag van dit jaar, anders van het laatste jaar ervoor."""
+        known = [y for y in self.feed_in if y <= year]
+        return self.feed_in[max(known)] if known else 0.0
 
 
 @dataclass(frozen=True)
@@ -172,8 +179,13 @@ def parse_feed(raw: Any) -> Feed:
                 id=str(item["id"]),
                 name=str(item["name"]),
                 markup_per_kwh=float(item["markup_per_kwh"]),
+                feed_in={
+                    int(year): float(value)
+                    for year, value in (item.get("feed_in_per_kwh") or {}).items()
+                    if value is not None
+                },
             )
-        except (KeyError, TypeError, ValueError):
+        except (AttributeError, KeyError, TypeError, ValueError):
             continue
         suppliers[supplier.id] = supplier
     if "average" not in suppliers and "average_markup_per_kwh" in tax:

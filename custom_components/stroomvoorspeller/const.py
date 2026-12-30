@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "stroomvoorspeller"
-VERSION: Final = "0.5.0"
+VERSION: Final = "0.6.0"
 
 FEED_URL: Final = "https://stroomvoorspeller.nl/data/ha-v2.json"
+ARCHIVE_URL: Final = "https://stroomvoorspeller.nl/data/archief15/{month}.json"
 DOCS_URL: Final = "https://stroomvoorspeller.nl/home-assistant"
 
 CARD_URL: Final = "/stroomvoorspeller/stroomvoorspeller-card.js"

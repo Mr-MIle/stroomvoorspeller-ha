@@ -6,7 +6,7 @@ De Nederlandse day-ahead stroomprijzen van [stroomvoorspeller.nl](https://stroom
 
 Geen account, geen API-sleutel, geen extra Python-pakketten. Werkt vanaf Home Assistant 2025.3.
 
-> **Versie 0.5.** Een kaart voor je dashboard, vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", twee acties (goedkoopste blok en laadplan) en een koppeling voor je thuisbatterij.
+> **Versie 0.6.** Een kaart voor je dashboard, vaste prijzen voor vandaag en morgen, de voorspelling voor de 6 dagen daarna, de signalen "goedkoop nu" en "wachten loont", twee acties (goedkoopste blok en laadplan) en een koppeling voor je thuisbatterij.
 
 ## Installeren
 
@@ -156,7 +156,26 @@ Vul bij `energy` geen vast getal in als je elk uur opnieuw rekent. De actie weet
 
 Wil je zien wat je thuisbatterij bespaart? Maak op [stroomvoorspeller.nl/batterij-besparing](https://stroomvoorspeller.nl/batterij-besparing) een koppelcode en vul die in via *Configureer → Mijn batterij koppelen*. Kies daarna de tellers voor stroom van het net, stroom naar het net, geladen en ontladen. Staat je Energie-dashboard goed, dan zijn ze al ingevuld.
 
-De integratie stuurt bij het koppelen de laatste 9 dagen en daarna elke nacht de vorige dag: tellerstanden per kwartier en, als je die kiest, de laadtoestand. Verder niets. Je krijgt er een sensor bij (*Batterijgegevens verstuurd tot*) en een knop (*Batterijgegevens nu versturen*). Stoppen doe je met *Batterij loskoppelen*; wat al verstuurd is, wis je op de site.
+De integratie stuurt bij het koppelen de laatste 9 dagen en daarna elke nacht de vorige dag: tellerstanden per kwartier en, als je die kiest, de laadtoestand. Verder niets. Je krijgt er deze sensoren bij:
+
+| Sensor | Wat |
+|---|---|
+| Batterij bespaard gisteren | Wat je batterij gisteren bespaarde, in euro. 's Nachts is hij een paar uur onbekend, tot de dag is uitgerekend |
+| Batterij bespaard deze maand | De som van de hele dagen tot en met gisteren. Op de 1e zie je dus nog de vorige maand |
+| Batterijgegevens verstuurd tot | De laatste stand die op de site staat |
+
+Een minbedrag betekent dat de batterij je die dag geld kostte. Dat kan: laadt hij vandaag goedkoop en ontlaadt hij morgen, dan staan de kosten bij vandaag en de opbrengst bij morgen. Kijk daarom liever naar de maand dan naar één dag.
+
+Home Assistant rekent de besparing zelf uit, met hetzelfde model als de site, de kwartierprijzen van de beurs en de tarieven van je leverancier. Er gaan geen extra gegevens naar buiten. Goed om te weten:
+
+- Er wordt gerekend zonder salderen, ook voor dagen vóór 2027.
+- Heb je een eigen opslag ingevuld, dan telt voor teruglevering het gemiddelde van alle leveranciers.
+- Op de site kun je een andere leverancier kiezen. Dan wijkt het bedrag af.
+- Stuurt je leverancier de batterij aan voor de onbalansmarkt, dan zit die vergoeding er niet in.
+
+De grafieken per dag en per uur staan op de site. Met de knop *Batterijgegevens nu versturen* hoef je niet tot de nacht te wachten.
+
+Stoppen doe je met *Batterij loskoppelen*; wat al verstuurd is, wis je op de site.
 
 ## Van de YAML-koppeling overstappen
 

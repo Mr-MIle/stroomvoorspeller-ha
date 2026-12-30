@@ -20,6 +20,12 @@
       },
       "battery_sent": {
         "default": "mdi:home-battery"
+      },
+      "battery_saved_month": {
+        "default": "mdi:piggy-bank"
+      },
+      "battery_saved_yesterday": {
+        "default": "mdi:piggy-bank"
       }
     },
     "button": {

@@ -151,6 +151,12 @@
       },
       "battery_sent": {
         "name": "Batterijgegevens verstuurd tot"
+      },
+      "battery_saved_yesterday": {
+        "name": "Batterij bespaard gisteren"
+      },
+      "battery_saved_month": {
+        "name": "Batterij bespaard deze maand"
       }
     },
     "button": {
